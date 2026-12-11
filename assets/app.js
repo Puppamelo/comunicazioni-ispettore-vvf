@@ -50,6 +50,7 @@
     $("adminTab").classList.toggle("hidden",!isManager(profile.role));
     $("transferInspectorPanel")?.classList.toggle("hidden",profile.role!=="ispettore");
     await Promise.all([loadConversations(),loadOfficial(),loadFiles()]);
+    if(isManager(profile.role)) await loadPrivateCorpi();
     if ($("myProfileForm")) { $("myProfileNome").value=profile.nome||""; $("myProfileCognome").value=profile.cognome||""; $("myProfileCellulare").value=profile.cellulare||""; $("myProfileEmail").value=profile.email||""; }
     if(isManager(profile.role)) await loadAdminPanel();
   }
@@ -219,60 +220,81 @@
     await loadMessages();
   });
 
-  // CREAZIONE CHAT PRIVATE E GRUPPI
-  $("newConversation").addEventListener("click",async()=>{
-    if(!isManager(profile?.role)){
-      alert("Solo Ispettore o Vice Ispettore può avviare nuove conversazioni.");
-      return;
-    }
-
+  // NUOVE CHAT: privata tramite Corpo oppure gruppo generale con tutto il personale.
+  async function loadPrivateCorpi(){
+    const select=$("privateCorpoSelect");
+    if(!select)return;
+    select.innerHTML='<option value="">Caricamento Corpi…</option>';
+    const [corpi,maps,people]=await Promise.all([
+      sb.from("corpi").select("id,nome").order("nome"),
+      sb.from("profile_corpi").select("corpo_id,profile_id"),
+      sb.from("profiles").select("id,nome,cognome,display_name,role,is_active,account_deleted_at").eq("is_active",true).is("account_deleted_at",null)
+    ]);
+    const err=corpi.error||maps.error||people.error;
+    if(err){select.innerHTML='<option value="">Errore nel caricamento</option>';say("newChatStatus","Impossibile caricare i Corpi: "+err.message);return;}
     const me=(await sb.auth.getUser()).data.user.id;
-    const {data:people,error:peopleError}=await sb.from("profiles")
-      .select("id,display_name,nome,cognome,role")
-      .eq("is_active",true)
-      .is("account_deleted_at",null)
-      .neq("id",me)
-      .order("cognome");
+    const profileById=new Map((people.data||[]).map(p=>[p.id,p]));
+    const assigned=new Map((maps.data||[]).map(m=>[m.corpo_id,m.profile_id]));
+    select.innerHTML='<option value="">Seleziona un Corpo…</option>';
+    (corpi.data||[]).forEach(c=>{
+      const commander=profileById.get(assigned.get(c.id));
+      const option=document.createElement("option");
+      option.value=c.id;
+      option.textContent=c.nome+(commander?" · "+([commander.nome,commander.cognome].filter(Boolean).join(" ")||commander.display_name||"Comandante"):" · Nessun Comandante");
+      option.disabled=!commander||commander.id===me;
+      select.append(option);
+    });
+    if(!(corpi.data||[]).length)select.innerHTML='<option value="">Nessun Corpo registrato</option>';
+  }
 
-    if(peopleError){alert("Impossibile caricare il personale: "+peopleError.message);return;}
-    if(!people?.length){alert("Non ci sono altri utenti attivi.");return;}
-
-    const displayName=p=>[p.nome,p.cognome].filter(Boolean).join(" ")||p.display_name||"Utente";
-    const roleName=p=>p.role==="ispettore"?"Ispettore":p.role==="vice_ispettore"?"Vice Ispettore":"Comandante";
-    const elenco=people.map((p,i)=>(i+1)+". "+displayName(p)+" · "+roleName(p)).join("\n");
-    const scelta=prompt("CHAT PRIVATA: indica un solo numero.\nCHAT DI GRUPPO: indica più numeri separati da virgola.\n\n"+elenco);
-    if(!scelta)return;
-
-    const indici=[...new Set(scelta.split(",").map(x=>Number(x.trim())-1))];
-    if(!indici.length||indici.some(i=>!Number.isInteger(i)||i<0||i>=people.length)){
-      alert("Selezione non valida. Usa i numeri dell'elenco separati da virgola.");
-      return;
-    }
-    const selected=indici.map(i=>people[i]);
-    const isGroup=selected.length>1;
-    const titolo=isGroup
-      ? prompt("Nome del gruppo:")
-      : displayName(selected[0]);
-    if(!titolo?.trim())return;
-
+  async function createConversation(title,kind,selectedPeople){
+    const me=(await sb.auth.getUser()).data.user.id;
     const {data:conv,error:convError}=await sb.from("conversations")
-      .insert({title:titolo.trim(),kind:isGroup?"group":"direct",created_by:me})
-      .select("id,title,kind,updated_at,archived_at")
-      .single();
-
-    if(convError){alert("Errore nella creazione della conversazione: "+convError.message);return;}
-
-    const members=[{conversation_id:conv.id,user_id:me},...selected.map(p=>({conversation_id:conv.id,user_id:p.id}))];
+      .insert({title,kind,created_by:me})
+      .select("id,title,kind,updated_at,archived_at").single();
+    if(convError){say("newChatStatus","Creazione non riuscita: "+convError.message);return;}
+    const members=[{conversation_id:conv.id,user_id:me},...selectedPeople.filter(p=>p.id!==me).map(p=>({conversation_id:conv.id,user_id:p.id}))];
     const {error:membersError}=await sb.from("conversation_members").insert(members);
     if(membersError){
       await sb.from("conversations").delete().eq("id",conv.id);
-      alert("Errore nell'aggiunta dei partecipanti: "+membersError.message);
-      return;
+      say("newChatStatus","Impossibile aggiungere i partecipanti: "+membersError.message);return;
     }
-
+    say("newChatStatus","");
     await loadConversations();
     await openChat(conv);
+  }
+
+  $("startPrivateChat")?.addEventListener("click",async()=>{
+    if(!isManager(profile?.role)){alert("Solo Ispettore o Vice Ispettore può avviare conversazioni.");return;}
+    const corpoId=$("privateCorpoSelect").value;
+    if(!corpoId){say("newChatStatus","Seleziona prima un Corpo.");return;}
+    const [{data:map,error:mapError},{data:people,error:peopleError},{data:corpi,errorCorpi}]=await Promise.all([
+      sb.from("profile_corpi").select("profile_id").eq("corpo_id",corpoId).maybeSingle(),
+      sb.from("profiles").select("id,nome,cognome,display_name,role").eq("is_active",true).is("account_deleted_at",null),
+      sb.from("corpi").select("id,nome").eq("id",corpoId).single()
+    ]);
+    const err=mapError||peopleError||errorCorpi;
+    if(err){say("newChatStatus","Errore: "+err.message);return;}
+    if(!map){say("newChatStatus","Questo Corpo non ha un Comandante assegnato.");return;}
+    const me=(await sb.auth.getUser()).data.user.id;
+    const target=(people||[]).find(p=>p.id===map.profile_id&&p.id!==me);
+    if(!target){say("newChatStatus","Il Comandante del Corpo non ha un account attivo.");return;}
+    const nome=[target.nome,target.cognome].filter(Boolean).join(" ")||target.display_name||"Comandante";
+    await createConversation(corpi.nome+" · "+nome,"direct",[target]);
   });
+
+  $("createAllGroup")?.addEventListener("click",async()=>{
+    if(!isManager(profile?.role)){alert("Solo Ispettore o Vice Ispettore può avviare conversazioni.");return;}
+    if(!confirm("Creare il gruppo generale includendo TUTTI gli account attivi, senza distinzione di Corpo o ruolo?"))return;
+    const me=(await sb.auth.getUser()).data.user.id;
+    const {data:people,error}=await sb.from("profiles")
+      .select("id,nome,cognome,display_name")
+      .eq("is_active",true).is("account_deleted_at",null).neq("id",me);
+    if(error){say("newChatStatus","Impossibile caricare il personale: "+error.message);return;}
+    if(!people?.length){say("newChatStatus","Non ci sono altri utenti attivi da inserire.");return;}
+    await createConversation("Gruppo generale","group",people);
+  });
+
   async function loadOfficial(){
     const {data,error}=await sb.from("official_notices")
       .select("id,title,body,created_at")
