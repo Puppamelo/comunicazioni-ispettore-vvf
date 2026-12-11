@@ -7,7 +7,7 @@
   <meta name="description" content="Comunicazioni riservate dell'Ispettore VVF">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./assets/app.css?v=5">
+  <link rel="stylesheet" href="./assets/app.css?v=6">
   <title>Comunicazioni Ispettore VVF</title>
 </head>
 <body>
@@ -34,7 +34,7 @@
         <button class="tab active" data-tab="messages">CHAT</button>
         <button class="tab" data-tab="official">Ufficiali</button>
         <button class="tab" data-tab="files">Documenti</button>
-        <button class="tab hidden" id="adminTab" data-tab="admin">Pannello Ispettore</button>
+        <button class="tab hidden" id="adminTab" data-tab="admin">Pannello Ispettore / Vice Ispettore</button>
       </nav>
       <section id="messagesPane" class="panel pane">
         <div class="section-head"><div><h2>Conversazioni</h2><p>Messaggi privati e di gruppo.</p></div><button id="newConversation" class="secondary">Nuova</button></div>
@@ -51,7 +51,7 @@
         <form id="officialForm" class="compose hidden"><h3>Pubblica comunicazione</h3><input id="officialTitle" placeholder="Titolo" maxlength="180" required><textarea id="officialBody" placeholder="Testo della comunicazione" required></textarea><button class="primary">Pubblica</button></form>
       </section>
       <section id="adminPane" class="panel pane hidden"><div class="section-head"><div><p class="eyebrow">AMMINISTRAZIONE</p><h2>Pannello di controllo Ispettore</h2><p>Gestione centralizzata di personale, Corpi e comunicazioni.</p></div></div><div class="admin-stats"><article class="stat-card"><span>Personale attivo</span><strong id="statActive">—</strong></article><article class="stat-card"><span>Account disattivati</span><strong id="statInactive">—</strong></article><article class="stat-card"><span>Corpi registrati</span><strong id="statCorpi">—</strong></article><article class="stat-card"><span>Comunicazioni</span><strong id="statNotices">—</strong></article></div><div class="admin-section"><h3>Gestione personale</h3><p>Aggiungi Comandanti e gestisci gli account esistenti.</p>
-        <div class="section-head"><div><h2>Gestione personale</h2><p>Aggiungi e gestisci gli account dei Comandanti.</p></div></div>
+        <div class="section-head"><div><h2>Gestione personale</h2><p>Invita i Comandanti. L’assegnazione al Corpo si effettua nella scheda del Corpo.</p></div></div>
         <form id="personnelForm" class="compose">
           <input id="personNome" placeholder="Nome" required maxlength="80">
           <input id="personCognome" placeholder="Cognome" required maxlength="80">
@@ -72,6 +72,6 @@
   <footer>Accesso riservato · Comunicazioni Ispettore VVF</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/app.js?v=5"></script>
+  <script src="./assets/app.js?v=6"></script>
 </body>
 </html>
