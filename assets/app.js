@@ -232,14 +232,14 @@
 
   async function loadOfficial(){
     const {data,error}=await sb.from("official_notices")
-      .select("id,title,body,created_at,profiles(display_name)")
+      .select("id,title,body,created_at")
       .order("created_at",{ascending:false});
 
     const el=$("officialList");
     if(error){el.textContent=error.message;return;}
 
     el.innerHTML=(data||[]).map(n=>
-      `<article class="list-item"><div><strong>${esc(n.title)}</strong><p>${esc(n.body)}</p><small>${new Date(n.created_at).toLocaleString("it-IT")} · ${esc(n.profiles?.display_name||"Ispettore")}</small></div></article>`
+      `<article class="list-item"><div><strong>${esc(n.title)}</strong><p>${esc(n.body)}</p><small>${new Date(n.created_at).toLocaleString("it-IT")} · Ispettore</small></div></article>`
     ).join("")||'<p class="muted">Nessuna comunicazione pubblicata.</p>';
   }
 
