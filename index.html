@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#172536">
+  <meta name="description" content="Comunicazioni riservate dell'Ispettore VVF">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./assets/app.css">
+  <title>Comunicazioni Ispettore VVF</title>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="./assets/icon.svg" alt=""><div><strong>Comunicazioni</strong><small>Ispettore VVF</small></div></div>
+    <button id="logout" class="quiet hidden">Esci</button>
+  </header>
+  <main>
+    <section id="loginView" class="panel login">
+      <h1>Accesso riservato</h1>
+      <p>Entra con le credenziali ricevute dall'amministratore.</p>
+      <form id="loginForm">
+        <label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+        <button class="primary" type="submit">Accedi</button>
+      </form>
+      <button id="resetPassword" class="text-button">Password dimenticata?</button>
+      <p id="loginStatus" class="status" role="status"></p>
+    </section>
+
+    <section id="appView" class="hidden">
+      <div class="welcome"><div><p class="eyebrow">AREA RISERVATA</p><h1 id="welcomeTitle">Comunicazioni</h1></div><span id="roleChip" class="chip"></span></div>
+      <nav class="tabs" aria-label="Sezioni">
+        <button class="tab active" data-tab="messages">Messaggi</button>
+        <button class="tab" data-tab="official">Ufficiali</button>
+        <button class="tab" data-tab="files">Documenti</button>
+      </nav>
+      <section id="messagesPane" class="panel pane">
+        <div class="section-head"><div><h2>Conversazioni</h2><p>Messaggi privati e di gruppo.</p></div><button id="newConversation" class="secondary">Nuova</button></div>
+        <div id="conversationList" class="list"><p class="muted">Caricamento conversazioni…</p></div>
+        <div id="chatPanel" class="chat hidden">
+          <div class="chat-head"><button id="backChats" class="text-button">← Conversazioni</button><strong id="chatTitle"></strong></div>
+          <div id="messageList" class="message-list"></div>
+          <form id="sendMessage" class="send-row"><input id="messageText" maxlength="4000" placeholder="Scrivi un messaggio…" required><button class="primary">Invia</button></form>
+        </div>
+      </section>
+      <section id="officialPane" class="panel pane hidden">
+        <div class="section-head"><div><h2>Comunicazioni ufficiali</h2><p>Avvisi dell'Ispettore.</p></div></div>
+        <div id="officialList" class="list"><p class="muted">Caricamento…</p></div>
+        <form id="officialForm" class="compose hidden"><h3>Pubblica comunicazione</h3><input id="officialTitle" placeholder="Titolo" maxlength="180" required><textarea id="officialBody" placeholder="Testo della comunicazione" required></textarea><button class="primary">Pubblica</button></form>
+      </section>
+      <section id="filesPane" class="panel pane hidden">
+        <div class="section-head"><div><h2>Archivio documenti</h2><p>File condivisi con gli utenti autorizzati.</p></div></div>
+        <form id="uploadForm" class="upload"><input id="fileInput" type="file" required><button class="secondary">Carica documento</button></form>
+        <div id="fileList" class="list"><p class="muted">Caricamento…</p></div>
+      </section>
+    </section>
+  </main>
+  <footer>Accesso riservato · Comunicazioni Ispettore VVF</footer>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./assets/config.js"></script>
+  <script src="./assets/app.js"></script>
+</body>
+</html>
