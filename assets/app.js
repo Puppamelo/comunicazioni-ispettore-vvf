@@ -504,7 +504,7 @@
   async function loadPersonnel(){
     const el=$("personnelList");
     const {data,error}=await sb.from("profiles")
-      .select("id,display_name,nome,cognome,email,cellulare,is_active,role")
+      .select("id,display_name,nome,cognome,email,cellulare,is_active,role,account_deleted_at")
       .order("cognome");
     if(error){el.textContent=error.message;return;}
     el.innerHTML="";
