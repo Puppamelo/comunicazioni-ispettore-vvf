@@ -250,16 +250,54 @@
 
   async function createConversation(title,kind,selectedPeople){
     const me=(await sb.auth.getUser()).data.user.id;
-    const {data:conv,error:convError}=await sb.from("conversations")
-      .insert({title,kind,created_by:me})
-      .select("id,title,kind,updated_at,archived_at").single();
-    if(convError){say("newChatStatus","Creazione non riuscita: "+convError.message);return;}
-    const members=[{conversation_id:conv.id,user_id:me},...selectedPeople.filter(p=>p.id!==me).map(p=>({conversation_id:conv.id,user_id:p.id}))];
-    const {error:membersError}=await sb.from("conversation_members").insert(members);
-    if(membersError){
-      await sb.from("conversations").delete().eq("id",conv.id);
-      say("newChatStatus","Impossibile aggiungere i partecipanti: "+membersError.message);return;
+    const {data:mine,error:mineError}=await sb.from("conversation_members")
+      .select("conversation_id,conversations(id,title,kind,updated_at,archived_at)")
+      .eq("user_id",me);
+    if(mineError){say("newChatStatus","Impossibile verificare le chat esistenti: "+mineError.message);return;}
+
+    const candidates=(mine||[]).filter(x=>x.conversations?.kind===kind);
+    let conv=null;
+
+    if(kind==="direct"){
+      const otherId=selectedPeople.find(p=>p.id!==me)?.id;
+      if(!otherId){say("newChatStatus","Destinatario non valido.");return;}
+      const ids=candidates.map(x=>x.conversation_id);
+      if(ids.length){
+        const {data:members,error}=await sb.from("conversation_members")
+          .select("conversation_id,user_id").in("conversation_id",ids);
+        if(error){say("newChatStatus","Impossibile verificare le chat private: "+error.message);return;}
+        const byChat=new Map();
+        (members||[]).forEach(m=>{if(!byChat.has(m.conversation_id))byChat.set(m.conversation_id,new Set());byChat.get(m.conversation_id).add(m.user_id);});
+        const found=candidates.find(x=>{const set=byChat.get(x.conversation_id);return set?.size===2&&set.has(me)&&set.has(otherId);});
+        if(found)conv=found.conversations;
+      }
+    }else if(kind==="group"){
+      const found=candidates.find(x=>x.conversations?.title===title);
+      if(found)conv=found.conversations;
     }
+
+    if(!conv){
+      const {data:created,error}=await sb.from("conversations")
+        .insert({title,kind,created_by:me})
+        .select("id,title,kind,updated_at,archived_at").single();
+      if(error){say("newChatStatus","Creazione non riuscita: "+error.message);return;}
+      conv=created;
+      const {error:memberError}=await sb.from("conversation_members")
+        .insert([{conversation_id:conv.id,user_id:me}]);
+      if(memberError){say("newChatStatus","Impossibile aprire la conversazione: "+memberError.message);return;}
+    }
+
+    const {data:existing,error:existingError}=await sb.from("conversation_members")
+      .select("user_id").eq("conversation_id",conv.id);
+    if(existingError){say("newChatStatus","Impossibile caricare i partecipanti: "+existingError.message);return;}
+    const present=new Set((existing||[]).map(x=>x.user_id));
+    const missing=selectedPeople.filter(p=>p.id!==me&&!present.has(p.id))
+      .map(p=>({conversation_id:conv.id,user_id:p.id}));
+    if(missing.length){
+      const {error}=await sb.from("conversation_members").insert(missing);
+      if(error){say("newChatStatus","Chat trovata, ma aggiornamento partecipanti non riuscito: "+error.message);return;}
+    }
+
     say("newChatStatus","");
     await loadConversations();
     await openChat(conv);
