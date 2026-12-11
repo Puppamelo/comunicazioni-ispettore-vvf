@@ -239,10 +239,45 @@
 
     const el=$("officialList");
     if(error){el.textContent=error.message;return;}
-
-    el.innerHTML=(data||[]).map(n=>
-      `<article class="list-item"><div><strong>${esc(n.title)}</strong><p>${esc(n.body)}</p><small>${new Date(n.created_at).toLocaleString("it-IT")} · Ispettore</small></div></article>`
-    ).join("")||'<p class="muted">Nessuna comunicazione pubblicata.</p>';
+    const me=(await sb.auth.getUser()).data.user.id;
+    const {data:receipts,error:receiptError}=await sb.from("notice_reads")
+      .select("notice_id,user_id,read_at");
+    if(receiptError){el.textContent="Impossibile caricare le conferme di lettura: "+receiptError.message;return;}
+    const mine=new Set((receipts||[]).filter(r=>r.user_id===me).map(r=>r.notice_id));
+    el.innerHTML="";
+    (data||[]).forEach(n=>{
+      const article=document.createElement("article");
+      article.className="list-item";
+      const content=document.createElement("div");
+      const title=document.createElement("strong");
+      title.textContent=n.title;
+      const body=document.createElement("p");
+      body.textContent=n.body;
+      const meta=document.createElement("small");
+      meta.textContent=new Date(n.created_at).toLocaleString("it-IT")+" · Ispettore";
+      content.append(title,body,meta);
+      article.append(content);
+      if(profile.role==="ispettore"){
+        const count=(receipts||[]).filter(r=>r.notice_id===n.id).length;
+        const badge=document.createElement("small");
+        badge.textContent="Conferme di lettura: "+count;
+        article.append(badge);
+      }else{
+        const button=document.createElement("button");
+        button.className="secondary";
+        button.textContent=mine.has(n.id)?"Lettura confermata":"Conferma lettura";
+        button.disabled=mine.has(n.id);
+        button.addEventListener("click",async()=>{
+          button.disabled=true;
+          const {error}=await sb.from("notice_reads").insert({notice_id:n.id,user_id:me});
+          if(error){button.disabled=false;alert("Conferma non registrata: "+error.message);return;}
+          button.textContent="Lettura confermata";
+        });
+        article.append(button);
+      }
+      el.append(article);
+    });
+    if(!el.children.length)el.innerHTML='<p class="muted">Nessuna comunicazione pubblicata.</p>';
   }
 
   $("officialForm").addEventListener("submit",async e=>{
