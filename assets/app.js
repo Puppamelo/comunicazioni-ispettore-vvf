@@ -29,7 +29,9 @@
     $("welcomeTitle").textContent = `Ciao, ${profile.display_name}`;
     $("roleChip").textContent = profile.role === "ispettore" ? "ISPETTORE" : "COMANDANTE";
     $("officialForm").classList.toggle("hidden",profile.role !== "ispettore");
+    $("personnelTab").classList.toggle("hidden",profile.role !== "ispettore");
     await Promise.all([loadConversations(),loadOfficial(),loadFiles()]);
+    if(profile.role === "ispettore") await loadPersonnel();
   }
 
   $("loginForm").addEventListener("submit",async e=>{
@@ -61,7 +63,7 @@
 
   document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{
     document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));
-    ["messages","official","files"].forEach(x=>
+    ["messages","official","files","personnel"].forEach(x=>
       $(`${x}Pane`).classList.toggle("hidden",x!==b.dataset.tab)
     );
   }));
@@ -304,3 +306,4 @@
     window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 
 })();
+
