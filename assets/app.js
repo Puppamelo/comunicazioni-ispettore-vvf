@@ -296,24 +296,44 @@
   });
 
   async function loadFiles(){
-    const {data,error}=await sb.storage.from("documenti")
-      .list("",{limit:100,sortBy:{column:"created_at",order:"desc"}});
-
     const el=$("fileList");
-    if(error){el.textContent=error.message;return;}
-    el.innerHTML="";
+    el.textContent="Caricamento documenti…";
+    const bucket=sb.storage.from("documenti");
+    const {data:root,error}=await bucket.list("",{limit:200,sortBy:{column:"name",order:"asc"}});
+    if(error){el.textContent="Impossibile caricare i documenti: "+error.message;return;}
 
-    for(const f of data||[]){
-      const {data:link}=await sb.storage.from("documenti").createSignedUrl(f.name,300);
-      const a=document.createElement("a");
-      a.className="list-item";
-      a.href=link?.signedUrl||"#";
-      a.target="_blank";
-      a.rel="noopener";
-      a.textContent=f.name;
-      el.append(a);
+    // I caricamenti vengono salvati in cartelle con l'ID dell'utente.
+    // La lista alla radice contiene quindi cartelle, non i file stessi.
+    const paths=[];
+    for(const item of root||[]){
+      if(item.id){
+        paths.push(item.name);
+        continue;
+      }
+      const {data:children,error:childError}=await bucket.list(item.name,{
+        limit:200,sortBy:{column:"created_at",order:"desc"}
+      });
+      if(childError){
+        console.warn("Cartella documenti non leggibile:",item.name,childError.message);
+        continue;
+      }
+      for(const child of children||[]){
+        if(child.id) paths.push(item.name+"/"+child.name);
+      }
     }
 
+    el.innerHTML="";
+    for(const path of paths){
+      const {data:link,error:linkError}=await bucket.createSignedUrl(path,300);
+      if(linkError||!link?.signedUrl) continue;
+      const a=document.createElement("a");
+      a.className="list-item";
+      a.href=link.signedUrl;
+      a.target="_blank";
+      a.rel="noopener";
+      a.textContent=path.split("/").pop();
+      el.append(a);
+    }
     if(!el.children.length)
       el.innerHTML='<p class="muted">Nessun documento disponibile.</p>';
   }
