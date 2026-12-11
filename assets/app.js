@@ -3,7 +3,7 @@
   const configured = cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes("INSERISCI") && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes("INSERISCI");
   const $ = id => document.getElementById(id);
   let sb, profile, activeConversation = null, channel = null;
-  const say = (id, msg) => { $(id).textContent = msg || ""; };
+  const say = (id, msg) => { $(id).textContent = msg || ""; };\n  const isManager = role => role === "ispettore" || role === "vice_ispettore";
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   if (!configured || !window.supabase) { say("loginStatus","Configurazione Supabase da completare in assets/config.js."); return; }
   sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
@@ -23,7 +23,7 @@
       return;
     }
     profile = data;
-    if (profile.role === "ispettore" && (!profile.nome || profile.nome.trim().toLowerCase() === "ispettore")) {
+    if (isManager(profile.role) && (!profile.nome || profile.nome.trim().toLowerCase() === "ispettore")) {
       const nomeInserito = prompt("Benvenuto. Inserisci il tuo nome di battesimo per configurare il profilo:");
       if (!nomeInserito || !nomeInserito.trim()) {
         await sb.auth.signOut();
@@ -42,8 +42,8 @@
     $("logout").classList.remove("hidden");
     const nomeDiBattesimo = (profile.nome || profile.display_name || "").trim().split(/\s+/)[0];
     $("welcomeTitle").textContent = nomeDiBattesimo && nomeDiBattesimo.toLowerCase() !== "ispettore" ? `Ciao, ${nomeDiBattesimo}` : "Ciao";
-    $("roleChip").textContent = profile.role === "ispettore" ? "ISPETTORE" : "COMANDANTE";
-    $("officialForm").classList.toggle("hidden",profile.role !== "ispettore");
+    $("roleChip").textContent = profile.role === "ispettore" ? "ISPETTORE" : profile.role === "vice_ispettore" ? "VICE ISPETTORE" : "COMANDANTE";
+    $("officialForm").classList.toggle("hidden",!isManager(profile.role));
     $("adminTab").classList.toggle("hidden",profile.role !== "ispettore");
     await Promise.all([loadConversations(),loadOfficial(),loadFiles()]);
     if(profile.role === "ispettore") await loadAdminPanel();
@@ -173,7 +173,7 @@
 
   // CREAZIONE CHAT PRIVATE E GRUPPI
   $("newConversation").addEventListener("click",async()=>{
-    if(profile?.role!=="ispettore"){
+    if(!isManager(profile?.role)){
       alert("Solo l’ispettore può creare conversazioni.");
       return;
     }
@@ -392,30 +392,47 @@
 
   async function loadCorpi(){
     const el=$("corpiList");
-    const {data,error}=await sb.from("corpi").select("id,nome").order("nome");
-    if(error){el.textContent="Errore: "+error.message;return;}
+    const [corpi,maps,people]=await Promise.all([
+      sb.from("corpi").select("id,nome").order("nome"),
+      sb.from("profile_corpi").select("corpo_id,profile_id"),
+      sb.from("profiles").select("id,nome,cognome,display_name,is_active,role").eq("role","comandante").eq("is_active",true).order("display_name")
+    ]);
+    const err=corpi.error||maps.error||people.error;
+    if(err){el.textContent="Errore: "+err.message;return;}
+    const names=new Map((people.data||[]).map(p=>[p.id,[p.nome,p.cognome].filter(Boolean).join(" ")||p.display_name]));
+    const allProfiles=await sb.from("profiles").select("id,nome,cognome,display_name,role,is_active");
+    if(allProfiles.error){el.textContent=allProfiles.error.message;return;}
+    const profileMap=new Map((allProfiles.data||[]).map(p=>[p.id,p]));
+    const assignedByCorpo=new Map((maps.data||[]).map(m=>[m.corpo_id,m.profile_id]));
+    const assignedProfiles=new Set((maps.data||[]).map(m=>m.profile_id));
     el.innerHTML="";
-    (data||[]).forEach(c=>{
-      const row=document.createElement("div");row.className="list-item";
+    (corpi.data||[]).forEach(c=>{
+      const row=document.createElement("article");row.className="corpo-card";
       const title=document.createElement("strong");title.textContent=c.nome;row.append(title);
-      const actions=document.createElement("span");actions.className="row-actions";
+      const currentId=assignedByCorpo.get(c.id)||"";
+      const current=profileMap.get(currentId);
+      const detail=document.createElement("p");detail.textContent="Comandante: "+(current?([current.nome,current.cognome].filter(Boolean).join(" ")||current.display_name):"Nessuno assegnato");
+      row.append(detail);
+      const select=document.createElement("select");select.className="corpo-select";
+      select.innerHTML='<option value="">Nessun Comandante</option>';
+      (allProfiles.data||[]).filter(p=>p.role==="comandante"&&p.is_active&&(!assignedProfiles.has(p.id)||p.id===currentId)).forEach(p=>{
+        const option=document.createElement("option");option.value=p.id;option.textContent=[p.nome,p.cognome].filter(Boolean).join(" ")||p.display_name;option.selected=p.id===currentId;select.append(option);
+      });
+      const actions=document.createElement("div");actions.className="row-actions";
+      const save=document.createElement("button");save.className="primary";save.textContent="Salva assegnazione";
+      save.onclick=async()=>{
+        const next=select.value||null;
+        if(next===currentId)return;
+        if(!confirm(next?"Confermi l’assegnazione del Comandante a "+c.nome+"?":"Rimuovere il Comandante da "+c.nome+"?"))return;
+        const {error}=await sb.rpc("assign_commander_to_corpo",{p_corpo_id:c.id,p_profile_id:next});
+        if(error){alert("Assegnazione non riuscita: "+error.message);return;}
+        await loadCorpi();await loadPersonnel();
+      };
       const edit=document.createElement("button");edit.className="secondary";edit.textContent="Rinomina";
-      edit.onclick=async()=>{
-        const nome=prompt("Nuovo nome del Corpo:",c.nome);
-        if(!nome||!nome.trim()||nome.trim()===c.nome)return;
-        const {error}=await sb.from("corpi").update({nome:nome.trim()}).eq("id",c.id);
-        if(error){alert(error.message);return;} await loadCorpi();await loadAdminStats();
-      };
+      edit.onclick=async()=>{const nome=prompt("Nuovo nome del Corpo:",c.nome);if(!nome||!nome.trim()||nome.trim()===c.nome)return;const {error}=await sb.from("corpi").update({nome:nome.trim()}).eq("id",c.id);if(error){alert(error.message);return;}await loadCorpi();await loadAdminStats();};
       const del=document.createElement("button");del.className="secondary";del.textContent="Elimina";
-      del.onclick=async()=>{
-        const {count,error:check}=await sb.from("profile_corpi").select("profile_id",{count:"exact",head:true}).eq("corpo_id",c.id);
-        if(check){alert(check.message);return;}
-        if(count>0){alert("Il Corpo è assegnato a uno o più utenti e non può essere eliminato.");return;}
-        if(!confirm("Eliminare "+c.nome+"?"))return;
-        const {error}=await sb.from("corpi").delete().eq("id",c.id);
-        if(error){alert(error.message);return;} await loadCorpi();await loadAdminStats();
-      };
-      actions.append(edit,del);row.append(actions);el.append(row);
+      del.onclick=async()=>{if(currentId){alert("Rimuovi prima il Comandante assegnato.");return;}if(!confirm("Eliminare "+c.nome+"?"))return;const {error}=await sb.from("corpi").delete().eq("id",c.id);if(error){alert(error.message);return;}await loadCorpi();await loadAdminStats();};
+      actions.append(save,edit,del);row.append(select,actions);el.append(row);
     });
     if(!el.children.length)el.textContent="Nessun Corpo registrato.";
   }
@@ -455,7 +472,7 @@
   async function loadPersonnel(){
     const el=$("personnelList");
     const {data,error}=await sb.from("profiles")
-      .select("id,display_name,nome,cognome,nome_corpo,email,is_active,role")
+      .select("id,display_name,nome,cognome,email,cellulare,is_active,role")
       .order("cognome");
     if(error){el.textContent=error.message;return;}
     el.innerHTML="";
@@ -465,7 +482,7 @@
       row.className="list-item";
       const label=document.createElement("span");
       const nome=[p.nome,p.cognome].filter(Boolean).join(" ")||p.display_name||p.email||"Utente";
-      label.innerHTML="<strong>"+esc(nome)+"</strong><small>"+esc(p.email||"")+" · "+esc(p.nome_corpo||"")+" · "+esc(p.role)+" · "+(p.is_active?"ATTIVO":"DISATTIVATO")+"</small>";
+      label.innerHTML="<strong>"+esc(nome)+"</strong><small>"+esc(p.email||"")+" · "+esc(assigned.get(p.id)||"Non assegnato")+" · "+esc(p.role)+" · "+(p.is_active?"ATTIVO":"DISATTIVATO")+"</small>";
       row.append(label);
       // L'account Ispettore e l'account attualmente collegato non sono disattivabili.
       if(p.role!=="ispettore" && p.id!==currentUserId){
