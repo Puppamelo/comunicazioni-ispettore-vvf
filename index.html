@@ -57,7 +57,8 @@
           <input id="personCognome" placeholder="Cognome" required maxlength="80">
           <input id="personCellulare" type="tel" placeholder="Cellulare" required maxlength="30">
           <input id="personEmail" type="email" placeholder="E-mail" required>
-          <button class="primary">Crea account Comandante</button>
+          <select id="personRole" required><option value="comandante">Comandante</option><option value="vice_ispettore">Vice Ispettore</option></select>
+          <button class="primary">Invia invito</button>
           <p id="personnelStatus" class="status" role="status"></p>
         </form>
         <h3>Personale registrato</h3><div id="personnelList" class="list"><p class="muted">Caricamento…</p></div></div><div class="admin-section"><h3>Gestione Corpi</h3><p>Registra e aggiorna i Corpi.</p><form id="corpoForm" class="inline-form"><input id="corpoNome" placeholder="Nome del Corpo" maxlength="160" required><button class="primary">Aggiungi Corpo</button></form><p id="corpoStatus" class="status"></p><div id="corpiList" class="list"></div></div><div class="admin-section"><h3>Conferme di lettura</h3><p>Controlla chi ha letto le comunicazioni ufficiali.</p><div id="receiptList" class="list"></div></div>
