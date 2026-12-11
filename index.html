@@ -34,6 +34,7 @@
         <button class="tab active" data-tab="messages">Messaggi</button>
         <button class="tab" data-tab="official">Ufficiali</button>
         <button class="tab" data-tab="files">Documenti</button>
+        <button class="tab hidden" id="personnelTab" data-tab="personnel">Personale</button>
       </nav>
       <section id="messagesPane" class="panel pane">
         <div class="section-head"><div><h2>Conversazioni</h2><p>Messaggi privati e di gruppo.</p></div><button id="newConversation" class="secondary">Nuova</button></div>
@@ -48,6 +49,18 @@
         <div class="section-head"><div><h2>Comunicazioni ufficiali</h2><p>Avvisi dell'Ispettore.</p></div></div>
         <div id="officialList" class="list"><p class="muted">Caricamento…</p></div>
         <form id="officialForm" class="compose hidden"><h3>Pubblica comunicazione</h3><input id="officialTitle" placeholder="Titolo" maxlength="180" required><textarea id="officialBody" placeholder="Testo della comunicazione" required></textarea><button class="primary">Pubblica</button></form>
+      </section>
+      <section id="personnelPane" class="panel pane hidden">
+        <div class="section-head"><div><h2>Gestione personale</h2><p>Aggiungi e gestisci gli account dei Comandanti.</p></div></div>
+        <form id="personnelForm" class="compose">
+          <input id="personNome" placeholder="Nome" required maxlength="80">
+          <input id="personCognome" placeholder="Cognome" required maxlength="80">
+          <input id="personEmail" type="email" placeholder="E-mail" required>
+          <input id="personCorpo" placeholder="Nome del Corpo" required maxlength="160">
+          <button class="primary">Crea account Comandante</button>
+          <p id="personnelStatus" class="status" role="status"></p>
+        </form>
+        <h3>Personale registrato</h3><div id="personnelList" class="list"><p class="muted">Caricamento…</p></div>
       </section>
       <section id="filesPane" class="panel pane hidden">
         <div class="section-head"><div><h2>Archivio documenti</h2><p>File condivisi con gli utenti autorizzati.</p></div></div>
