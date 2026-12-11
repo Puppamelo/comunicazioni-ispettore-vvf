@@ -29,9 +29,9 @@
     $("welcomeTitle").textContent = `Ciao, ${profile.display_name}`;
     $("roleChip").textContent = profile.role === "ispettore" ? "ISPETTORE" : "COMANDANTE";
     $("officialForm").classList.toggle("hidden",profile.role !== "ispettore");
-    $("personnelTab").classList.toggle("hidden",profile.role !== "ispettore");
+    $("adminTab").classList.toggle("hidden",profile.role !== "ispettore");
     await Promise.all([loadConversations(),loadOfficial(),loadFiles()]);
-    if(profile.role === "ispettore") await loadPersonnel();
+    if(profile.role === "ispettore") await loadAdminPanel();
   }
 
   $("loginForm").addEventListener("submit",async e=>{
@@ -63,7 +63,7 @@
 
   document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{
     document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));
-    ["messages","official","files","personnel"].forEach(x=>
+    ["messages","official","files","admin"].forEach(x=>
       $(`${x}Pane`).classList.toggle("hidden",x!==b.dataset.tab)
     );
   }));
@@ -355,6 +355,87 @@
     await loadFiles();
   });
 
+
+
+  async function loadAdminPanel(){
+    await Promise.all([loadPersonnel(),loadCorpi(),loadReceipts(),loadAdminStats()]);
+  }
+
+  async function loadAdminStats(){
+    const results=await Promise.all([
+      sb.from("profiles").select("is_active"),
+      sb.from("corpi").select("id"),
+      sb.from("official_notices").select("id")
+    ]);
+    if(results.some(x=>x.error)) return;
+    const people=results[0].data||[];
+    $("statActive").textContent=people.filter(x=>x.is_active).length;
+    $("statInactive").textContent=people.filter(x=>!x.is_active).length;
+    $("statCorpi").textContent=(results[1].data||[]).length;
+    $("statNotices").textContent=(results[2].data||[]).length;
+  }
+
+  async function loadCorpi(){
+    const el=$("corpiList");
+    const {data,error}=await sb.from("corpi").select("id,nome").order("nome");
+    if(error){el.textContent="Errore: "+error.message;return;}
+    el.innerHTML="";
+    (data||[]).forEach(c=>{
+      const row=document.createElement("div");row.className="list-item";
+      const title=document.createElement("strong");title.textContent=c.nome;row.append(title);
+      const actions=document.createElement("span");actions.className="row-actions";
+      const edit=document.createElement("button");edit.className="secondary";edit.textContent="Rinomina";
+      edit.onclick=async()=>{
+        const nome=prompt("Nuovo nome del Corpo:",c.nome);
+        if(!nome||!nome.trim()||nome.trim()===c.nome)return;
+        const {error}=await sb.from("corpi").update({nome:nome.trim()}).eq("id",c.id);
+        if(error){alert(error.message);return;} await loadCorpi();await loadAdminStats();
+      };
+      const del=document.createElement("button");del.className="secondary";del.textContent="Elimina";
+      del.onclick=async()=>{
+        const {count,error:check}=await sb.from("profile_corpi").select("profile_id",{count:"exact",head:true}).eq("corpo_id",c.id);
+        if(check){alert(check.message);return;}
+        if(count>0){alert("Il Corpo è assegnato a uno o più utenti e non può essere eliminato.");return;}
+        if(!confirm("Eliminare "+c.nome+"?"))return;
+        const {error}=await sb.from("corpi").delete().eq("id",c.id);
+        if(error){alert(error.message);return;} await loadCorpi();await loadAdminStats();
+      };
+      actions.append(edit,del);row.append(actions);el.append(row);
+    });
+    if(!el.children.length)el.textContent="Nessun Corpo registrato.";
+  }
+
+  $("corpoForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const nome=$("corpoNome").value.trim();
+    const {error}=await sb.from("corpi").insert({nome});
+    if(error){say("corpoStatus","Errore: "+error.message);return;}
+    $("corpoForm").reset();say("corpoStatus","Corpo aggiunto.");
+    await loadCorpi();await loadAdminStats();
+  });
+
+  async function loadReceipts(){
+    const el=$("receiptList");
+    const [n,r,p]=await Promise.all([
+      sb.from("official_notices").select("id,title").order("created_at",{ascending:false}),
+      sb.from("notice_reads").select("notice_id,user_id,read_at"),
+      sb.from("profiles").select("id,display_name,nome,cognome")
+    ]);
+    const err=n.error||r.error||p.error;
+    if(err){el.textContent="Errore: "+err.message;return;}
+    const names=new Map((p.data||[]).map(x=>[x.id,[x.nome,x.cognome].filter(Boolean).join(" ")||x.display_name||"Utente"]));
+    el.innerHTML="";
+    (n.data||[]).forEach(notice=>{
+      const reads=(r.data||[]).filter(x=>x.notice_id===notice.id);
+      const row=document.createElement("div");row.className="list-item";
+      const box=document.createElement("div");
+      const title=document.createElement("strong");title.textContent=notice.title;
+      const count=document.createElement("small");count.textContent=reads.length+" conferme";
+      const detail=document.createElement("p");detail.textContent=reads.length?reads.map(x=>(names.get(x.user_id)||"Utente")+" · "+new Date(x.read_at).toLocaleString("it-IT")).join("\n"):"Nessuna conferma";
+      box.append(title,count,detail);row.append(box);el.append(row);
+    });
+    if(!el.children.length)el.textContent="Nessuna comunicazione pubblicata.";
+  }
 
   async function loadPersonnel(){
     const el=$("personnelList");
