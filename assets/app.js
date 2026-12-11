@@ -156,7 +156,7 @@
     if(!activeConversation)return;
 
     const {data,error}=await sb.from("messages")
-      .select("id,body,created_at,sender_id,profiles(display_name)")
+      .select("id,body,created_at,sender_id,profiles(display_name,role,nome,cognome)")
       .eq("conversation_id",activeConversation.id)
       .order("created_at");
 
@@ -165,9 +165,11 @@
 
     const me=(await sb.auth.getUser()).data.user.id;
 
-    el.innerHTML=(data||[]).map(m=>
-      `<div class="bubble ${m.sender_id===me?"mine":""}">${esc(m.body)}<small>${esc(m.profiles?.display_name||"Utente")} · ${new Date(m.created_at).toLocaleString("it-IT")}</small></div>`
-    ).join("");
+    el.innerHTML=(data||[]).map(m=>{
+      const sender=m.profiles||{};
+      const senderName=sender.role==="ispettore"?"Ispettore":sender.role==="vice_ispettore"?"Vice Ispettore":([sender.nome,sender.cognome].filter(Boolean).join(" ")||sender.display_name||"Utente");
+      return `<div class="bubble ${m.sender_id===me?"mine":""}">${esc(m.body)}<small>${esc(senderName)} · ${new Date(m.created_at).toLocaleString("it-IT")}</small></div>`;
+    }).join("");
 
     el.scrollTop=el.scrollHeight;
   }
