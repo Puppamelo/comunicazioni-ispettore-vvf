@@ -487,10 +487,10 @@
       row.className="list-item";
       const label=document.createElement("span");
       const nome=[p.nome,p.cognome].filter(Boolean).join(" ")||p.display_name||p.email||"Utente";
-      label.innerHTML="<strong>"+esc(nome)+"</strong><small>"+esc(p.email||"")+" · "+esc(assigned.get(p.id)||"Non assegnato")+" · "+esc(p.role==="vice_ispettore"?"Vice Ispettore":p.role==="ispettore"?"Ispettore":"Comandante")+" · "+(p.is_active?"ATTIVO":"DISATTIVATO")+"</small>";
+      label.innerHTML="<strong>"+esc(nome)+"</strong><small>"+esc(p.email||"")+" · "+esc(p.cellulare||"Cellulare non inserito")+" · "+esc(assigned.get(p.id)||"Non assegnato")+" · "+esc(p.role==="vice_ispettore"?"Vice Ispettore":p.role==="ispettore"?"Ispettore":"Comandante")+" · "+(p.is_active?"ATTIVO":"DISATTIVATO")+"</small>";
       row.append(label);
       // L'account Ispettore e l'account attualmente collegato non sono disattivabili.
-      if(!isManager(p.role) && p.id!==currentUserId){
+      if(p.role!=="ispettore" && (p.role!=="vice_ispettore" || profile.role==="ispettore") && p.id!==currentUserId){
         const btn=document.createElement("button");
         btn.className="secondary";
         btn.textContent=p.is_active?"Disattiva":"Riattiva";
