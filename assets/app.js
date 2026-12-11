@@ -503,19 +503,57 @@
       const nome=[p.nome,p.cognome].filter(Boolean).join(" ")||p.display_name||p.email||"Utente";
       label.innerHTML="<strong>"+esc(nome)+"</strong><small>"+esc(p.email||"")+" · "+esc(p.cellulare||"Cellulare non inserito")+" · "+esc(assigned.get(p.id)||"Non assegnato")+" · "+esc(p.role==="vice_ispettore"?"Vice Ispettore":p.role==="ispettore"?"Ispettore":"Comandante")+" · "+(p.is_active?"ATTIVO":"DISATTIVATO")+"</small>";
       row.append(label);
-      // L'account Ispettore e l'account attualmente collegato non sono disattivabili.
-      if(p.role!=="ispettore" && (p.role!=="vice_ispettore" || profile.role==="ispettore") && p.id!==currentUserId){
-        const btn=document.createElement("button");
-        btn.className="secondary";
-        btn.textContent=p.is_active?"Disattiva":"Riattiva";
-        btn.addEventListener("click",async()=>{
-          const azione=p.is_active?"disattivare":"riattivare";
-          if(!confirm("Confermi di "+azione+" l'account di "+nome+"?"))return;
-          const {error}=await sb.from("profiles").update({is_active:!p.is_active}).eq("id",p.id);
-          if(error){alert("Operazione non riuscita: "+error.message);return;}
+      // I dati anagrafici del Comandante sono modificabili dall'area amministrativa.
+      if(p.role==="comandante" && p.is_active){
+        const editBtn=document.createElement("button");
+        editBtn.className="secondary";
+        editBtn.textContent="Modifica dati";
+        editBtn.addEventListener("click",async()=>{
+          const nuovoNome=prompt("Nome:",p.nome||"");
+          if(nuovoNome===null)return;
+          const nuovoCognome=prompt("Cognome:",p.cognome||"");
+          if(nuovoCognome===null)return;
+          const nuovoCellulare=prompt("Cellulare:",p.cellulare||"");
+          if(nuovoCellulare===null)return;
+          const {error}=await sb.from("profiles").update({
+            nome:nuovoNome.trim(),cognome:nuovoCognome.trim(),
+            cellulare:nuovoCellulare.trim(),
+            display_name:(nuovoNome.trim()+" "+nuovoCognome.trim()).trim()
+          }).eq("id",p.id);
+          if(error){alert("Modifica non riuscita: "+error.message);return;}
           await loadPersonnel();
         });
-        row.append(btn);
+        row.append(editBtn);
+      }
+      // Rimozione operativa: blocca l'accesso e conserva lo storico dei messaggi.
+      if(p.role==="comandante" && p.id!==currentUserId){
+        const removeBtn=document.createElement("button");
+        removeBtn.className="secondary";
+        removeBtn.textContent=p.is_active?"Elimina Comandante":"Riattiva";
+        removeBtn.addEventListener("click",async()=>{
+          if(!p.is_active){
+            if(!confirm("Riattivare l'account di "+nome+"? Non verranno ripristinati automaticamente Corpo e chat precedenti."))return;
+            const {error}=await sb.from("profiles").update({is_active:true}).eq("id",p.id);
+            if(error){alert("Riattivazione non riuscita: "+error.message);return;}
+            await loadPersonnel();await loadCorpi();return;
+          }
+          if(!confirm("Rimuovere "+nome+" dall'organico? L'accesso verrà disattivato, l'assegnazione al Corpo e l'accesso alle chat attive saranno rimossi. I messaggi storici resteranno conservati."))return;
+          const {data:members,error:membersError}=await sb.from("conversation_members").select("conversation_id").eq("user_id",p.id);
+          if(membersError){alert("Impossibile verificare le chat: "+membersError.message);return;}
+          const conversationIds=(members||[]).map(x=>x.conversation_id);
+          if(conversationIds.length){
+            const {error:archiveError}=await sb.from("conversations").update({archived_at:new Date().toISOString(),archived_for:p.id}).in("id",conversationIds).eq("kind","direct");
+            if(archiveError){alert("Impossibile archiviare le chat: "+archiveError.message);return;}
+            const {error:memberError}=await sb.from("conversation_members").delete().eq("user_id",p.id);
+            if(memberError){alert("Impossibile revocare l'accesso alle chat: "+memberError.message);return;}
+          }
+          const {error:mapError}=await sb.from("profile_corpi").delete().eq("profile_id",p.id);
+          if(mapError){alert("Impossibile rimuovere l'assegnazione al Corpo: "+mapError.message);return;}
+          const {error}=await sb.from("profiles").update({is_active:false}).eq("id",p.id);
+          if(error){alert("Rimozione non riuscita: "+error.message);return;}
+          await Promise.all([loadPersonnel(),loadCorpi(),loadAdminStats(),loadConversations()]);
+        });
+        row.append(removeBtn);
       }
       el.append(row);
     });
