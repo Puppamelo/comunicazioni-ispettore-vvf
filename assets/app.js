@@ -588,6 +588,7 @@
         form.elements.cellulare.value=p.cellulare||"";
         form.elements.email.value=p.email||"";
         form.elements.role.value=p.role;
+        if(currentProfile.role!=="ispettore") form.elements.role.disabled=true;
         form.addEventListener("submit",async ev=>{
           ev.preventDefault();
           const nomeNuovo=form.elements.nome.value.trim();
@@ -603,7 +604,7 @@
             cellulare:form.elements.cellulare.value.trim(),role:ruoloNuovo
           }});
           save.disabled=false;
-          if(error||data?.error){alert("Modifica non riuscita: "+(data?.error||error.message));return;}
+          if(error||data?.error){let detail=data?.error||error?.message||"Errore sconosciuto"; if(error?.context?.json){try{const body=await error.context.json();detail=body.error||body.message||detail;}catch{}} alert("Modifica non riuscita: "+detail);return;}
           await loadPersonnel();
         });
         editor.append(summary,form);
