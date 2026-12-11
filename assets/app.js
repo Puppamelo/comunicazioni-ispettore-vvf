@@ -595,7 +595,7 @@
         form.elements.cellulare.value=p.cellulare||"";
         form.elements.email.value=p.email||"";
         form.elements.role.value=p.role;
-        if(currentProfile.role!=="ispettore") form.elements.role.disabled=true;
+        if(profile.role!=="ispettore") form.elements.role.disabled=true;
         form.addEventListener("submit",async ev=>{
           ev.preventDefault();
           const nomeNuovo=form.elements.nome.value.trim();
