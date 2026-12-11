@@ -2,7 +2,7 @@
   const cfg = window.APP_CONFIG || {};
   const configured = cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes("INSERISCI") && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes("INSERISCI");
   const $ = id => document.getElementById(id);
-  let sb, profile, activeConversation = null, channel = null;
+  let sb, profile, activeConversation = null, channel = null, showArchivedChats = false;
   const say = (id, msg) => { $(id).textContent = msg || ""; };
   const isManager = role => role === "ispettore" || role === "vice_ispettore";
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -113,28 +113,43 @@
   }));
 
   async function loadConversations(){
+    const me=(await sb.auth.getUser()).data.user.id;
     const {data,error}=await sb.from("conversation_members")
-      .select("conversation_id,conversations(id,title,kind,updated_at,archived_at)")
-      .eq("user_id",(await sb.auth.getUser()).data.user.id);
-
+      .select("conversation_id,archived_at,conversations(id,title,kind,updated_at,archived_at)")
+      .eq("user_id",me);
     const el=$("conversationList");
     if(error){el.textContent=error.message;return;}
     el.innerHTML="";
-
-    (data||[])
-      .map(x=>x.conversations)
-      .filter(Boolean)
-      .sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at))
-      .forEach(c=>{
-        const d=document.createElement("button");
-        d.className="list-item";
-        d.innerHTML=`<span><strong>${esc(c.title||"Conversazione")}</strong><small>${esc(c.kind==="group"?"Gruppo":"Chat privata")}${c.archived_at?" · ARCHIVIATA":""}</small></span><span>Apri →</span>`;
-        d.addEventListener("click",()=>openChat(c));
-        el.append(d);
+    const rows=(data||[]).filter(x=>!!x.archived_at===showArchivedChats)
+      .sort((a,b)=>new Date(b.conversations?.updated_at||0)-new Date(a.conversations?.updated_at||0));
+    const toggle=document.createElement("button");
+    toggle.className="secondary";
+    toggle.textContent=showArchivedChats?"← Chat attive":"Archiviate";
+    toggle.addEventListener("click",()=>{showArchivedChats=!showArchivedChats;loadConversations();});
+    el.append(toggle);
+    rows.forEach(x=>{
+      const c=x.conversations;if(!c)return;
+      const row=document.createElement("div");row.className="list-item";
+      const open=document.createElement("button");open.className="text-button";
+      open.innerHTML=`<strong>${esc(c.title||"Conversazione")}</strong><small>${esc(c.kind==="group"?"Gruppo":"Chat privata")}${x.archived_at?" · ARCHIVIATA":""}</small>`;
+      open.addEventListener("click",()=>openChat(c));
+      const archive=document.createElement("button");archive.className="secondary";
+      archive.textContent=x.archived_at?"Ripristina":"Archivia";
+      archive.addEventListener("click",async()=>{
+        const {error}=await sb.rpc("set_my_conversation_archived",{p_conversation_id:c.id,p_archived:!x.archived_at});
+        if(error){alert("Operazione non riuscita: "+error.message);return;}
+        await loadConversations();
       });
-
-    if(!el.children.length)
-      el.innerHTML='<p class="muted">Nessuna conversazione disponibile.</p>';
+      const del=document.createElement("button");del.className="danger";del.textContent="Cancella";
+      del.addEventListener("click",async()=>{
+        if(!confirm("Rimuovere questa chat dal tuo elenco? I messaggi non verranno cancellati agli altri partecipanti."))return;
+        const {error}=await sb.rpc("delete_my_conversation",{p_conversation_id:c.id});
+        if(error){alert("Cancellazione non riuscita: "+error.message);return;}
+        await loadConversations();
+      });
+      row.append(open,archive,del);el.append(row);
+    });
+    if(!rows.length){const p=document.createElement("p");p.className="muted";p.textContent=showArchivedChats?"Nessuna chat archiviata.":"Nessuna conversazione disponibile.";el.append(p);}
   }
 
   async function openChat(c){
@@ -383,7 +398,7 @@
 
 
   async function loadAdminPanel(){
-    await Promise.all([loadPersonnel(),loadCorpi(),loadReceipts(),loadAdminStats()]);
+    await Promise.all([loadPersonnel(),loadCorpi(),loadReceipts(),loadAdminStats(),loadInspectorSuccessors()]);
   }
 
   async function loadAdminStats(){
@@ -576,6 +591,30 @@
       el.append(row);
     });
     if(!el.children.length)el.innerHTML='<p class="muted">Nessun utente registrato.</p>';
+  }
+
+  $("transferInspectorForm")?.addEventListener("submit",async e=>{
+    e.preventDefault();
+    const target=$("transferInspectorTarget").value;
+    if(!target){say("transferInspectorStatus","Seleziona il successore.");return;}
+    if(!confirm("Confermi il trasferimento dell’incarico di Ispettore? Il successore diventerà Ispettore e il tuo account diventerà Vice Ispettore."))return;
+    const button=$("transferInspectorForm").querySelector("button[type=submit");button.disabled=true;
+    const {error}=await sb.rpc("transfer_inspector_account",{p_successor_id:target});
+    button.disabled=false;
+    if(error){say("transferInspectorStatus","Trasferimento non riuscito: "+error.message);return;}
+    say("transferInspectorStatus","Incarico trasferito. Per aggiornare i permessi esci e accedi di nuovo.");
+    await sb.auth.signOut();
+    location.reload();
+  });
+
+  async function loadInspectorSuccessors(){
+    if(profile?.role!=="ispettore")return;
+    const {data,error}=await sb.from("profiles").select("id,nome,cognome,display_name").eq("role","vice_ispettore").eq("is_active",true).is("account_deleted_at",null).order("cognome");
+    const select=$("transferInspectorTarget");if(!select)return;
+    select.innerHTML='<option value="">Seleziona il Vice Ispettore</option>';
+    if(error){say("transferInspectorStatus","Impossibile caricare i successori: "+error.message);return;}
+    (data||[]).forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=[p.nome,p.cognome].filter(Boolean).join(" ")||p.display_name||"Vice Ispettore";select.append(o);});
+    if(!(data||[]).length)say("transferInspectorStatus","Non ci sono Vice Ispettori attivi da nominare.");
   }
 
   $("personnelForm").addEventListener("submit",async e=>{
