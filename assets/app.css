@@ -2,3 +2,8 @@
 
 .admin-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 24px}.stat-card{background:#f1f5f8;border:1px solid #e1e8ee;border-radius:12px;padding:15px}.stat-card span{display:block;color:#667789;font-size:12px}.stat-card strong{display:block;font-size:27px;margin-top:5px;color:#1d527c}.admin-section{border-top:1px solid #e5eaf0;padding-top:20px;margin-top:22px}.inline-form{display:flex;gap:10px;align-items:center;margin-bottom:8px}.inline-form input{flex:1}.row-actions{display:flex;gap:7px;flex-wrap:wrap}.list-item p{white-space:pre-line;margin:8px 0 0;font-size:13px}@media(max-width:650px){.admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.inline-form{display:grid}.row-actions{justify-content:flex-end}}
 \n.corpo-card{border:1px solid #e1e8ee;border-radius:12px;padding:16px;display:grid;gap:10px}.corpo-card p{margin:0}.corpo-select{width:100%;border:1px solid #cfd8e1;border-radius:9px;padding:12px;font:inherit;background:#fff;color:#172536}\n
+.message-list{background:#e9eff3;border-radius:12px;padding:16px;scroll-behavior:smooth}
+.bubble{border-radius:14px 14px 14px 4px;box-shadow:0 1px 1px #17253612}
+.bubble.mine{border-radius:14px 14px 4px 14px;background:#d7f4d0}
+.bubble small{font-size:10px;text-align:right}
+#personRole,.corpo-select{width:100%;border:1px solid #cfd8e1;border-radius:9px;padding:12px;font:inherit;background:#fff;color:#172536}
