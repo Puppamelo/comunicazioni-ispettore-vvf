@@ -300,6 +300,49 @@
     await loadFiles();
   });
 
+
+  async function loadPersonnel(){
+    const el=$("personnelList");
+    const {data,error}=await sb.from("profiles")
+      .select("id,nome,cognome,nome_corpo,email,is_active,role")
+      .order("cognome");
+    if(error){el.textContent=error.message;return;}
+    el.innerHTML="";
+    (data||[]).forEach(p=>{
+      const row=document.createElement("div");
+      row.className="list-item";
+      const label=document.createElement("span");
+      label.innerHTML="<strong>"+esc([p.nome,p.cognome].filter(Boolean).join(" ")||p.display_name||p.email)+"</strong><small>"+esc(p.email||"")+" · "+esc(p.nome_corpo||"")+" · "+esc(p.role)+"</small>";
+      const btn=document.createElement("button");
+      btn.className="secondary";
+      btn.textContent=p.is_active?"Disattiva":"Riattiva";
+      btn.addEventListener("click",async()=>{
+        const {error}=await sb.from("profiles").update({is_active:!p.is_active}).eq("id",p.id);
+        if(error){alert(error.message);return;}
+        await loadPersonnel();
+      });
+      row.append(label,btn);el.append(row);
+    });
+    if(!el.children.length)el.innerHTML='<p class="muted">Nessun utente registrato.</p>';
+  }
+
+  $("personnelForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    say("personnelStatus","Creazione account in corso…");
+    const payload={
+      nome:$("personNome").value.trim(),
+      cognome:$("personCognome").value.trim(),
+      email:$("personEmail").value.trim(),
+      nome_corpo:$("personCorpo").value.trim()
+    };
+    const {data,error}=await sb.functions.invoke("admin-create-user",{body:payload});
+    if(error){say("personnelStatus","Errore: "+error.message);return;}
+    if(data?.error){say("personnelStatus","Errore: "+data.error);return;}
+    $("personnelForm").reset();
+    say("personnelStatus","Invito inviato a "+payload.email+".");
+    await loadPersonnel();
+  });
+
   boot();
 
   if("serviceWorker" in navigator)
