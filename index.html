@@ -34,7 +34,7 @@
         <button class="tab active" data-tab="messages">Messaggi</button>
         <button class="tab" data-tab="official">Ufficiali</button>
         <button class="tab" data-tab="files">Documenti</button>
-        <button class="tab hidden" id="personnelTab" data-tab="personnel">Personale</button>
+        <button class="tab hidden" id="adminTab" data-tab="admin">Pannello Ispettore</button>
       </nav>
       <section id="messagesPane" class="panel pane">
         <div class="section-head"><div><h2>Conversazioni</h2><p>Messaggi privati e di gruppo.</p></div><button id="newConversation" class="secondary">Nuova</button></div>
@@ -50,7 +50,7 @@
         <div id="officialList" class="list"><p class="muted">Caricamento…</p></div>
         <form id="officialForm" class="compose hidden"><h3>Pubblica comunicazione</h3><input id="officialTitle" placeholder="Titolo" maxlength="180" required><textarea id="officialBody" placeholder="Testo della comunicazione" required></textarea><button class="primary">Pubblica</button></form>
       </section>
-      <section id="personnelPane" class="panel pane hidden">
+      <section id="adminPane" class="panel pane hidden"><div class="section-head"><div><p class="eyebrow">AMMINISTRAZIONE</p><h2>Pannello di controllo Ispettore</h2><p>Gestione centralizzata di personale, Corpi e comunicazioni.</p></div></div><div class="admin-stats"><article class="stat-card"><span>Personale attivo</span><strong id="statActive">—</strong></article><article class="stat-card"><span>Account disattivati</span><strong id="statInactive">—</strong></article><article class="stat-card"><span>Corpi registrati</span><strong id="statCorpi">—</strong></article><article class="stat-card"><span>Comunicazioni</span><strong id="statNotices">—</strong></article></div><div class="admin-section"><h3>Gestione personale</h3><p>Aggiungi Comandanti e gestisci gli account esistenti.</p>
         <div class="section-head"><div><h2>Gestione personale</h2><p>Aggiungi e gestisci gli account dei Comandanti.</p></div></div>
         <form id="personnelForm" class="compose">
           <input id="personNome" placeholder="Nome" required maxlength="80">
@@ -60,7 +60,7 @@
           <button class="primary">Crea account Comandante</button>
           <p id="personnelStatus" class="status" role="status"></p>
         </form>
-        <h3>Personale registrato</h3><div id="personnelList" class="list"><p class="muted">Caricamento…</p></div>
+        <h3>Personale registrato</h3><div id="personnelList" class="list"><p class="muted">Caricamento…</p></div></div><div class="admin-section"><h3>Gestione Corpi</h3><p>Registra e aggiorna i Corpi.</p><form id="corpoForm" class="inline-form"><input id="corpoNome" placeholder="Nome del Corpo" maxlength="160" required><button class="primary">Aggiungi Corpo</button></form><p id="corpoStatus" class="status"></p><div id="corpiList" class="list"></div></div><div class="admin-section"><h3>Conferme di lettura</h3><p>Controlla chi ha letto le comunicazioni ufficiali.</p><div id="receiptList" class="list"></div></div>
       </section>
       <section id="filesPane" class="panel pane hidden">
         <div class="section-head"><div><h2>Archivio documenti</h2><p>File condivisi con gli utenti autorizzati.</p></div></div>
