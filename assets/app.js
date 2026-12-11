@@ -460,7 +460,7 @@
 
 
   async function loadAdminPanel(){
-    await Promise.all([loadPersonnel(),loadCorpi(),loadReceipts(),loadAdminStats(),loadInspectorSuccessors()]);
+    await Promise.all([loadPersonnel(),loadCorpi(),loadReceipts(),loadAdminStats()]);
   }
 
   async function loadAdminStats(){
@@ -655,29 +655,12 @@
     if(!el.children.length)el.innerHTML='<p class="muted">Nessun utente registrato.</p>';
   }
 
-  $("transferInspectorForm")?.addEventListener("submit",async e=>{
+  // Il vecchio trasferimento basato sulla promozione di un Vice è stato rimosso.
+  // Il nuovo flusso richiede invito via nuova e-mail e accettazione prima della successione.
+  $("transferInspectorForm")?.addEventListener("submit",e=>{
     e.preventDefault();
-    const target=$("transferInspectorTarget").value;
-    if(!target){say("transferInspectorStatus","Seleziona il successore.");return;}
-    if(!confirm("Confermi il trasferimento dell’incarico di Ispettore? Il successore diventerà Ispettore e il tuo account diventerà Vice Ispettore."))return;
-    const button=$("transferInspectorForm").querySelector('button[type="submit"]');button.disabled=true;
-    const {error}=await sb.rpc("transfer_inspector_account",{p_successor_id:target});
-    button.disabled=false;
-    if(error){say("transferInspectorStatus","Trasferimento non riuscito: "+error.message);return;}
-    say("transferInspectorStatus","Incarico trasferito. Per aggiornare i permessi esci e accedi di nuovo.");
-    await sb.auth.signOut();
-    location.reload();
+    say("transferInspectorStatus","Trasferimento non ancora attivo: prima va configurato il nuovo flusso sicuro di invito e accettazione. Nessuna modifica è stata effettuata.");
   });
-
-  async function loadInspectorSuccessors(){
-    if(profile?.role!=="ispettore")return;
-    const {data,error}=await sb.from("profiles").select("id,nome,cognome,display_name").eq("role","vice_ispettore").eq("is_active",true).is("account_deleted_at",null).order("cognome");
-    const select=$("transferInspectorTarget");if(!select)return;
-    select.innerHTML='<option value="">Seleziona il Vice Ispettore</option>';
-    if(error){say("transferInspectorStatus","Impossibile caricare i successori: "+error.message);return;}
-    (data||[]).forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=[p.nome,p.cognome].filter(Boolean).join(" ")||p.display_name||"Vice Ispettore";select.append(o);});
-    if(!(data||[]).length)say("transferInspectorStatus","Non ci sono Vice Ispettori attivi da nominare.");
-  }
 
   $("personnelForm").addEventListener("submit",async e=>{
     e.preventDefault();
