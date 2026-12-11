@@ -48,6 +48,7 @@
     $("roleChip").textContent = profile.role === "ispettore" ? "ISPETTORE" : profile.role === "vice_ispettore" ? "VICE ISPETTORE" : "COMANDANTE";
     $("officialForm").classList.toggle("hidden",!isManager(profile.role));
     $("adminTab").classList.toggle("hidden",!isManager(profile.role));
+    $("transferInspectorPanel")?.classList.toggle("hidden",profile.role!=="ispettore");
     await Promise.all([loadConversations(),loadOfficial(),loadFiles()]);
     if ($("myProfileForm")) { $("myProfileNome").value=profile.nome||""; $("myProfileCognome").value=profile.cognome||""; $("myProfileCellulare").value=profile.cellulare||""; $("myProfileEmail").value=profile.email||""; }
     if(isManager(profile.role)) await loadAdminPanel();
@@ -598,7 +599,7 @@
     const target=$("transferInspectorTarget").value;
     if(!target){say("transferInspectorStatus","Seleziona il successore.");return;}
     if(!confirm("Confermi il trasferimento dell’incarico di Ispettore? Il successore diventerà Ispettore e il tuo account diventerà Vice Ispettore."))return;
-    const button=$("transferInspectorForm").querySelector("button[type=submit");button.disabled=true;
+    const button=$("transferInspectorForm").querySelector('button[type="submit"]');button.disabled=true;
     const {error}=await sb.rpc("transfer_inspector_account",{p_successor_id:target});
     button.disabled=false;
     if(error){say("transferInspectorStatus","Trasferimento non riuscito: "+error.message);return;}
