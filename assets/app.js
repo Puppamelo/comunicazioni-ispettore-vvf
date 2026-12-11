@@ -16,7 +16,7 @@
   async function enter() {
     const {data:{user}} = await sb.auth.getUser();
     if (!user) return;
-    const {data,error} = await sb.from("profiles").select("display_name,role,is_active").eq("id",user.id).single();
+    const {data,error} = await sb.from("profiles").select("display_name,nome,role,is_active").eq("id",user.id).single();
     if (error || !data || !data.is_active) {
       await sb.auth.signOut();
       say("loginStatus","Account non attivo o profilo non configurato. Contatta l'amministratore.");
@@ -26,7 +26,8 @@
     $("loginView").classList.add("hidden");
     $("appView").classList.remove("hidden");
     $("logout").classList.remove("hidden");
-    $("welcomeTitle").textContent = `Ciao, ${profile.display_name}`;
+    const nomeDiBattesimo = (profile.nome || profile.display_name || "").trim().split(/\\s+/)[0];
+    $("welcomeTitle").textContent = nomeDiBattesimo && nomeDiBattesimo.toLowerCase() !== "ispettore" ? `Ciao, ${nomeDiBattesimo}` : "Ciao";
     $("roleChip").textContent = profile.role === "ispettore" ? "ISPETTORE" : "COMANDANTE";
     $("officialForm").classList.toggle("hidden",profile.role !== "ispettore");
     $("adminTab").classList.toggle("hidden",profile.role !== "ispettore");
