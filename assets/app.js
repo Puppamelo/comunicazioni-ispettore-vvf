@@ -3,7 +3,8 @@
   const configured = cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes("INSERISCI") && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes("INSERISCI");
   const $ = id => document.getElementById(id);
   let sb, profile, activeConversation = null, channel = null;
-  const say = (id, msg) => { $(id).textContent = msg || ""; };\n  const isManager = role => role === "ispettore" || role === "vice_ispettore";
+  const say = (id, msg) => { $(id).textContent = msg || ""; };
+  const isManager = role => role === "ispettore" || role === "vice_ispettore";
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   if (!configured || !window.supabase) { say("loginStatus","Configurazione Supabase da completare in assets/config.js."); return; }
   sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
@@ -44,9 +45,9 @@
     $("welcomeTitle").textContent = nomeDiBattesimo && nomeDiBattesimo.toLowerCase() !== "ispettore" ? `Ciao, ${nomeDiBattesimo}` : "Ciao";
     $("roleChip").textContent = profile.role === "ispettore" ? "ISPETTORE" : profile.role === "vice_ispettore" ? "VICE ISPETTORE" : "COMANDANTE";
     $("officialForm").classList.toggle("hidden",!isManager(profile.role));
-    $("adminTab").classList.toggle("hidden",profile.role !== "ispettore");
+    $("adminTab").classList.toggle("hidden",!isManager(profile.role));
     await Promise.all([loadConversations(),loadOfficial(),loadFiles()]);
-    if(profile.role === "ispettore") await loadAdminPanel();
+    if(isManager(profile.role)) await loadAdminPanel();
   }
 
   $("loginForm").addEventListener("submit",async e=>{
@@ -85,7 +86,7 @@
 
   async function loadConversations(){
     const {data,error}=await sb.from("conversation_members")
-      .select("conversation_id,conversations(id,title,kind,updated_at)")
+      .select("conversation_id,conversations(id,title,kind,updated_at,archived_at)")
       .eq("user_id",(await sb.auth.getUser()).data.user.id);
 
     const el=$("conversationList");
@@ -99,7 +100,7 @@
       .forEach(c=>{
         const d=document.createElement("button");
         d.className="list-item";
-        d.innerHTML=`<span><strong>${esc(c.title||"Conversazione")}</strong><small>${esc(c.kind==="group"?"Gruppo":"Chat privata")}</small></span><span>Apri →</span>`;
+        d.innerHTML=`<span><strong>${esc(c.title||"Conversazione")}</strong><small>${esc(c.kind==="group"?"Gruppo":"Chat privata")}${c.archived_at?" · ARCHIVIATA":""}</small></span><span>Apri →</span>`;
         d.addEventListener("click",()=>openChat(c));
         el.append(d);
       });
@@ -110,6 +111,7 @@
 
   async function openChat(c){
     activeConversation=c;
+    $("sendMessage").classList.toggle("hidden",!!c.archived_at);
     $("chatPanel").classList.remove("hidden");
     $("conversationList").classList.add("hidden");
     $("chatTitle").textContent=c.title||"Conversazione";
@@ -272,7 +274,7 @@
       meta.textContent=new Date(n.created_at).toLocaleString("it-IT")+" · Ispettore";
       content.append(title,body,meta);
       article.append(content);
-      if(profile.role==="ispettore"){
+      if(isManager(profile.role)){
         const count=(receipts||[]).filter(r=>r.notice_id===n.id).length;
         const badge=document.createElement("small");
         badge.textContent="Conferme di lettura: "+count;
@@ -426,7 +428,7 @@
         if(!confirm(next?"Confermi l’assegnazione del Comandante a "+c.nome+"?":"Rimuovere il Comandante da "+c.nome+"?"))return;
         const {error}=await sb.rpc("assign_commander_to_corpo",{p_corpo_id:c.id,p_profile_id:next});
         if(error){alert("Assegnazione non riuscita: "+error.message);return;}
-        await loadCorpi();await loadPersonnel();
+        await loadCorpi();await loadPersonnel();await loadConversations();
       };
       const edit=document.createElement("button");edit.className="secondary";edit.textContent="Rinomina";
       edit.onclick=async()=>{const nome=prompt("Nuovo nome del Corpo:",c.nome);if(!nome||!nome.trim()||nome.trim()===c.nome)return;const {error}=await sb.from("corpi").update({nome:nome.trim()}).eq("id",c.id);if(error){alert(error.message);return;}await loadCorpi();await loadAdminStats();};
@@ -485,10 +487,10 @@
       row.className="list-item";
       const label=document.createElement("span");
       const nome=[p.nome,p.cognome].filter(Boolean).join(" ")||p.display_name||p.email||"Utente";
-      label.innerHTML="<strong>"+esc(nome)+"</strong><small>"+esc(p.email||"")+" · "+esc(assigned.get(p.id)||"Non assegnato")+" · "+esc(p.role)+" · "+(p.is_active?"ATTIVO":"DISATTIVATO")+"</small>";
+      label.innerHTML="<strong>"+esc(nome)+"</strong><small>"+esc(p.email||"")+" · "+esc(assigned.get(p.id)||"Non assegnato")+" · "+esc(p.role==="vice_ispettore"?"Vice Ispettore":p.role==="ispettore"?"Ispettore":"Comandante")+" · "+(p.is_active?"ATTIVO":"DISATTIVATO")+"</small>";
       row.append(label);
       // L'account Ispettore e l'account attualmente collegato non sono disattivabili.
-      if(p.role!=="ispettore" && p.id!==currentUserId){
+      if(!isManager(p.role) && p.id!==currentUserId){
         const btn=document.createElement("button");
         btn.className="secondary";
         btn.textContent=p.is_active?"Disattiva":"Riattiva";
