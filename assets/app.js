@@ -206,79 +206,57 @@
   // CREAZIONE CHAT PRIVATE E GRUPPI
   $("newConversation").addEventListener("click",async()=>{
     if(!isManager(profile?.role)){
-      alert("Solo l’ispettore può creare conversazioni.");
+      alert("Solo Ispettore o Vice Ispettore può avviare nuove conversazioni.");
       return;
     }
 
+    const me=(await sb.auth.getUser()).data.user.id;
     const {data:people,error:peopleError}=await sb.from("profiles")
-      .select("id,display_name,role")
+      .select("id,display_name,nome,cognome,role")
       .eq("is_active",true)
-      .eq("role","comandante")
-      .order("display_name");
+      .is("account_deleted_at",null)
+      .neq("id",me)
+      .order("cognome");
 
-    if(peopleError){
-      alert("Impossibile caricare i Comandanti: "+peopleError.message);
-      return;
-    }
+    if(peopleError){alert("Impossibile caricare il personale: "+peopleError.message);return;}
+    if(!people?.length){alert("Non ci sono altri utenti attivi.");return;}
 
-    if(!people?.length){
-      alert("Non ci sono ancora Comandanti attivi.");
-      return;
-    }
-
-    const elenco=people.map((p,i)=>(i+1)+". "+p.display_name).join("\n");
-    const scelta=prompt("Indica i numeri dei Comandanti separati da virgola.\n\n"+elenco);
+    const displayName=p=>[p.nome,p.cognome].filter(Boolean).join(" ")||p.display_name||"Utente";
+    const roleName=p=>p.role==="ispettore"?"Ispettore":p.role==="vice_ispettore"?"Vice Ispettore":"Comandante";
+    const elenco=people.map((p,i)=>(i+1)+". "+displayName(p)+" · "+roleName(p)).join("\n");
+    const scelta=prompt("CHAT PRIVATA: indica un solo numero.\nCHAT DI GRUPPO: indica più numeri separati da virgola.\n\n"+elenco);
     if(!scelta)return;
 
     const indici=[...new Set(scelta.split(",").map(x=>Number(x.trim())-1))];
-
-    if(indici.some(i=>!Number.isInteger(i)||i<0||i>=people.length)){
-      alert("Selezione non valida.");
+    if(!indici.length||indici.some(i=>!Number.isInteger(i)||i<0||i>=people.length)){
+      alert("Selezione non valida. Usa i numeri dell'elenco separati da virgola.");
       return;
     }
-
     const selected=indici.map(i=>people[i]);
-
-    const titolo=prompt(
-      "Titolo della conversazione:",
-      selected.map(p=>p.display_name).join(", ")
-    );
-
+    const isGroup=selected.length>1;
+    const titolo=isGroup
+      ? prompt("Nome del gruppo:")
+      : displayName(selected[0]);
     if(!titolo?.trim())return;
 
-    const me=(await sb.auth.getUser()).data.user.id;
-
     const {data:conv,error:convError}=await sb.from("conversations")
-      .insert({
-        title:titolo.trim(),
-        kind:selected.length===1?"direct":"group",
-        created_by:me
-      })
-      .select("id,title,kind,updated_at")
+      .insert({title:titolo.trim(),kind:isGroup?"group":"direct",created_by:me})
+      .select("id,title,kind,updated_at,archived_at")
       .single();
 
-    if(convError){
-      alert("Errore nella creazione: "+convError.message);
-      return;
-    }
+    if(convError){alert("Errore nella creazione della conversazione: "+convError.message);return;}
 
-    const members=[
-      {conversation_id:conv.id,user_id:me},
-      ...selected.map(p=>({conversation_id:conv.id,user_id:p.id}))
-    ];
-
+    const members=[{conversation_id:conv.id,user_id:me},...selected.map(p=>({conversation_id:conv.id,user_id:p.id}))];
     const {error:membersError}=await sb.from("conversation_members").insert(members);
-
     if(membersError){
       await sb.from("conversations").delete().eq("id",conv.id);
-      alert("Errore partecipanti: "+membersError.message);
+      alert("Errore nell'aggiunta dei partecipanti: "+membersError.message);
       return;
     }
 
     await loadConversations();
     await openChat(conv);
   });
-
   async function loadOfficial(){
     const {data,error}=await sb.from("official_notices")
       .select("id,title,body,created_at")
