@@ -108,6 +108,13 @@
     say("loginStatus",error?error.message:"Se l'indirizzo è registrato, riceverai le istruzioni.");
   });
 
+  document.querySelectorAll(".admin-subtab").forEach(b=>b.addEventListener("click",()=>{
+    document.querySelectorAll(".admin-subtab").forEach(x=>x.classList.toggle("active",x===b));
+    ["personnelSection","corpiSection","receiptsSection"].forEach(id=>
+      $(id).classList.toggle("hidden",id!==b.dataset.adminTab)
+    );
+  }));
+
   document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{
     document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));
     ["messages","official","files","admin"].forEach(x=>
