@@ -17,7 +17,7 @@
   async function enter() {
     const {data:{user}} = await sb.auth.getUser();
     if (!user) return;
-    const {data,error} = await sb.from("profiles").select("display_name,nome,role,is_active").eq("id",user.id).single();
+    const {data,error} = await sb.from("profiles").select("display_name,nome,cognome,cellulare,email,role,is_active,account_deleted_at").eq("id",user.id).single();
     if (error || !data || !data.is_active) {
       await sb.auth.signOut();
       say("loginStatus","Account non attivo o profilo non configurato. Contatta l'amministratore.");
@@ -49,6 +49,7 @@
     $("officialForm").classList.toggle("hidden",!isManager(profile.role));
     $("adminTab").classList.toggle("hidden",!isManager(profile.role));
     await Promise.all([loadConversations(),loadOfficial(),loadFiles()]);
+    if ($("myProfileForm")) { $("myProfileNome").value=profile.nome||""; $("myProfileCognome").value=profile.cognome||""; $("myProfileCellulare").value=profile.cellulare||""; $("myProfileEmail").value=profile.email||""; }
     if(isManager(profile.role)) await loadAdminPanel();
   }
 
@@ -74,6 +75,19 @@
       button.disabled=false;
       button.textContent="Accedi";
     }
+  });
+
+  $("myProfileForm")?.addEventListener("submit",async e=>{
+    e.preventDefault();
+    const button=$("myProfileForm").querySelector("button[type=submit]");
+    button.disabled=true;
+    const {error}=await sb.rpc("update_my_profile_data",{p_nome:$("myProfileNome").value.trim(),p_cognome:$("myProfileCognome").value.trim(),p_cellulare:$("myProfileCellulare").value.trim()});
+    button.disabled=false;
+    if(error){say("myProfileStatus","Salvataggio non riuscito: "+error.message);return;}
+    profile.nome=$("myProfileNome").value.trim(); profile.cognome=$("myProfileCognome").value.trim(); profile.cellulare=$("myProfileCellulare").value.trim();
+    $("welcomeTitle").textContent="Ciao, "+profile.nome;
+    say("myProfileStatus","Dati personali aggiornati.");
+    if(isManager(profile.role)) await loadPersonnel();
   });
 
   $("logout").addEventListener("click",async()=>{
@@ -541,7 +555,8 @@
       if(p.role==="comandante" && p.id!==currentUserId){
         const removeBtn=document.createElement("button");
         removeBtn.className="secondary";
-        removeBtn.textContent=p.is_active?"Elimina Comandante":"Riattiva";
+        removeBtn.textContent=p.account_deleted_at?"ACCOUNT ELIMINATO":(p.is_active?"Disattiva":"Riattiva");
+        removeBtn.disabled=!!p.account_deleted_at;
         removeBtn.addEventListener("click",async()=>{
           if(!p.is_active){
             if(!confirm("Riattivare l'account di "+nome+"? Non verranno ripristinati automaticamente Corpo e chat precedenti."))return;
@@ -566,6 +581,19 @@
           await Promise.all([loadPersonnel(),loadCorpi(),loadAdminStats(),loadConversations()]);
         });
         row.append(removeBtn);
+      }
+      if(p.role==="comandante" && p.id!==currentUserId && p.is_active && !p.account_deleted_at){
+        const deleteBtn=document.createElement("button"); deleteBtn.className="danger"; deleteBtn.textContent="Elimina";
+        deleteBtn.addEventListener("click",async()=>{
+          if(!confirm("ELIMINARE DEFINITIVAMENTE l’account di "+nome+"? L’accesso verrà cancellato, le chat private archiviate, il personale rimosso dalle conversazioni e dal Corpo. I messaggi storici resteranno conservati. L’operazione non è reversibile."))return;
+          deleteBtn.disabled=true;
+          const {data,error}=await sb.functions.invoke("admin-delete-user",{body:{user_id:p.id}});
+          deleteBtn.disabled=false;
+          if(error||data?.error){alert("Eliminazione non riuscita: "+(data?.error||error.message));return;}
+          alert("Account eliminato. I messaggi storici sono conservati.");
+          await Promise.all([loadPersonnel(),loadCorpi(),loadAdminStats(),loadConversations()]);
+        });
+        row.append(deleteBtn);
       }
       el.append(row);
     });
