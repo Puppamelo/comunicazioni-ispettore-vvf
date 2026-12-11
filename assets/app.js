@@ -24,6 +24,8 @@
       return;
     }
     profile = data;
+    const viceOption = $("personRole")?.querySelector('option[value="vice_ispettore"]');
+    if (viceOption) viceOption.disabled = profile.role !== "ispettore";
     if (isManager(profile.role) && (!profile.nome || profile.nome.trim().toLowerCase() === "ispettore")) {
       const nomeInserito = prompt("Benvenuto. Inserisci il tuo nome di battesimo per configurare il profilo:");
       if (!nomeInserito || !nomeInserito.trim()) {
