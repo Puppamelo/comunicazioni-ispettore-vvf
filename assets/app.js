@@ -477,6 +477,9 @@
     if(error){el.textContent=error.message;return;}
     el.innerHTML="";
     const currentUserId=(await sb.auth.getUser()).data.user.id;
+    const [maps,corpi]=await Promise.all([sb.from("profile_corpi").select("profile_id,corpo_id"),sb.from("corpi").select("id,nome")]);
+    const corpoNames=new Map((corpi.data||[]).map(c=>[c.id,c.nome]));
+    const assigned=new Map((maps.data||[]).map(m=>[m.profile_id,corpoNames.get(m.corpo_id)||""]));
     (data||[]).forEach(p=>{
       const row=document.createElement("div");
       row.className="list-item";
@@ -509,8 +512,8 @@
     const payload={
       nome:$("personNome").value.trim(),
       cognome:$("personCognome").value.trim(),
-      email:$("personEmail").value.trim(),
-      nome_corpo:$("personCorpo").value.trim()
+      cellulare:$("personCellulare").value.trim(),
+      email:$("personEmail").value.trim()
     };
     const {data,error}=await sb.functions.invoke("admin-create-user",{body:payload});
     if(error){say("personnelStatus","Errore: "+error.message);return;}
