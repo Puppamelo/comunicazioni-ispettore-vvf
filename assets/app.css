@@ -7,3 +7,8 @@
 .bubble.mine{border-radius:14px 14px 4px 14px;background:#d7f4d0}
 .bubble small{font-size:10px;text-align:right}
 #personRole,.corpo-select{width:100%;border:1px solid #cfd8e1;border-radius:9px;padding:12px;font:inherit;background:#fff;color:#172536}
+
+.admin-subtabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 8px;padding-bottom:12px;border-bottom:1px solid #e5eaf0}
+.admin-subtab{border:1px solid #cfd8e1;background:#f1f5f8;color:#26394b;border-radius:9px;padding:10px 15px;font:inherit;cursor:pointer}
+.admin-subtab.active{background:#1d527c;border-color:#1d527c;color:#fff}
+.admin-tab-panel.hidden{display:none}
