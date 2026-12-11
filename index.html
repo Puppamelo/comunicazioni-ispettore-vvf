@@ -51,18 +51,34 @@
         <div id="officialList" class="list"><p class="muted">Caricamento…</p></div>
         <form id="officialForm" class="compose hidden"><h3>Pubblica comunicazione</h3><input id="officialTitle" placeholder="Titolo" maxlength="180" required><textarea id="officialBody" placeholder="Testo della comunicazione" required></textarea><button class="primary">Pubblica</button></form>
       </section>
-      <section id="adminPane" class="panel pane hidden"><div class="section-head"><div><p class="eyebrow">AMMINISTRAZIONE</p><h2>Pannello di controllo Ispettore</h2><p>Gestione centralizzata di personale, Corpi e comunicazioni.</p></div></div><div class="admin-stats"><article class="stat-card"><span>Personale attivo</span><strong id="statActive">—</strong></article><article class="stat-card"><span>Account disattivati</span><strong id="statInactive">—</strong></article><article class="stat-card"><span>Corpi registrati</span><strong id="statCorpi">—</strong></article><article class="stat-card"><span>Comunicazioni</span><strong id="statNotices">—</strong></article></div><div class="admin-section"><h3>Gestione personale</h3><p>Aggiungi Comandanti e gestisci gli account esistenti.</p>
-        <div class="section-head"><div><h2>Gestione personale</h2><p>Invita i Comandanti. Solo l’Ispettore può nominare un Vice Ispettore. L’assegnazione al Corpo si effettua nella scheda del Corpo.</p></div></div>
-        <form id="personnelForm" class="compose">
-          <input id="personNome" placeholder="Nome" required maxlength="80">
-          <input id="personCognome" placeholder="Cognome" required maxlength="80">
-          <input id="personCellulare" type="tel" placeholder="Cellulare" required maxlength="30">
-          <input id="personEmail" type="email" placeholder="E-mail" required>
-          <select id="personRole" required><option value="comandante">Comandante</option><option value="vice_ispettore">Vice Ispettore</option></select>
-          <button class="primary">Invia invito</button>
-          <p id="personnelStatus" class="status" role="status"></p>
-        </form>
-        <div id="transferInspectorPanel" class="admin-section"><h3>Trasferimento incarico Ispettore</h3><p>Il nuovo Ispettore sarà invitato a un indirizzo e-mail diverso. Il passaggio sarà completato solo dopo l'accettazione dell'invito. Il tuo account sarà quindi disattivato definitivamente. Chat, comunicazioni e storico resteranno conservati.</p><form id="transferInspectorForm" class="inline-form"><label for="transferInspectorEmail">Nuovo indirizzo e-mail</label><input id="transferInspectorEmail" type="email" autocomplete="email" placeholder="nuovo.ispettore@email.it" required><button class="danger" type="submit">TRASFERISCI INCARICO</button></form><p id="transferInspectorStatus" class="status" role="status">Il trasferimento tramite invito non è ancora attivo. Nessun account verrà modificato da questo pannello.</p></div><h3>Personale registrato</h3><div id="personnelList" class="list"><p class="muted">Caricamento…</p></div></div><div class="admin-section"><h3>Gestione Corpi</h3><p>Registra e aggiorna i Corpi.</p><form id="corpoForm" class="inline-form"><input id="corpoNome" placeholder="Nome del Corpo" maxlength="160" required><button class="primary">Aggiungi Corpo</button></form><p id="corpoStatus" class="status"></p><div id="corpiList" class="list"></div></div><div class="admin-section"><h3>Conferme di lettura</h3><p>Controlla chi ha letto le comunicazioni ufficiali.</p><div id="receiptList" class="list"></div></div>
+      <section id="adminPane" class="panel pane hidden"><div class="section-head"><div><p class="eyebrow">AMMINISTRAZIONE</p><h2>Pannello di controllo Ispettore</h2><p>Gestione centralizzata di personale, Corpi e comunicazioni.</p></div></div><div class="admin-stats"><article class="stat-card"><span>Personale attivo</span><strong id="statActive">—</strong></article><article class="stat-card"><span>Account disattivati</span><strong id="statInactive">—</strong></article><article class="stat-card"><span>Corpi registrati</span><strong id="statCorpi">—</strong></article><article class="stat-card"><span>Comunicazioni</span><strong id="statNotices">—</strong></article></div>
+        <nav class="admin-subtabs" aria-label="Sezioni amministrazione">
+          <button type="button" class="admin-subtab active" data-admin-tab="personnelSection">Personale</button>
+          <button type="button" class="admin-subtab" data-admin-tab="corpiSection">Corpi</button>
+          <button type="button" class="admin-subtab" data-admin-tab="receiptsSection">Conferme di lettura</button>
+        </nav>
+        <div id="personnelSection" class="admin-tab-panel">
+          <div class="admin-section"><h3>Gestione personale</h3><p>Aggiungi Comandanti e gestisci gli account esistenti.</p>
+            <div class="section-head"><div><h2>Gestione personale</h2><p>Invita i Comandanti. Solo l’Ispettore può nominare un Vice Ispettore. L’assegnazione al Corpo si effettua nella scheda del Corpo.</p></div></div>
+            <form id="personnelForm" class="compose">
+              <input id="personNome" placeholder="Nome" required maxlength="80">
+              <input id="personCognome" placeholder="Cognome" required maxlength="80">
+              <input id="personCellulare" type="tel" placeholder="Cellulare" required maxlength="30">
+              <input id="personEmail" type="email" placeholder="E-mail" required>
+              <select id="personRole" required><option value="comandante">Comandante</option><option value="vice_ispettore">Vice Ispettore</option></select>
+              <button class="primary">Invia invito</button>
+              <p id="personnelStatus" class="status" role="status"></p>
+            </form>
+            <div id="transferInspectorPanel" class="admin-section"><h3>Trasferimento incarico Ispettore</h3><p>Il nuovo Ispettore sarà invitato a un indirizzo e-mail diverso. Il passaggio sarà completato solo dopo l'accettazione dell'invito. Il tuo account sarà quindi disattivato definitivamente. Chat, comunicazioni e storico resteranno conservati.</p><form id="transferInspectorForm" class="inline-form"><label for="transferInspectorEmail">Nuovo indirizzo e-mail</label><input id="transferInspectorEmail" type="email" autocomplete="email" placeholder="nuovo.ispettore@email.it" required><button class="danger" type="submit">TRASFERISCI INCARICO</button></form><p id="transferInspectorStatus" class="status" role="status">Il trasferimento tramite invito non è ancora attivo. Nessun account verrà modificato da questo pannello.</p></div>
+            <h3>Personale registrato</h3><div id="personnelList" class="list"><p class="muted">Caricamento…</p></div>
+          </div>
+        </div>
+        <div id="corpiSection" class="admin-tab-panel hidden">
+          <div class="admin-section"><h3>Gestione Corpi</h3><p>Registra e aggiorna i Corpi.</p><form id="corpoForm" class="inline-form"><input id="corpoNome" placeholder="Nome del Corpo" maxlength="160" required><button class="primary">Aggiungi Corpo</button></form><p id="corpoStatus" class="status"></p><div id="corpiList" class="list"></div></div>
+        </div>
+        <div id="receiptsSection" class="admin-tab-panel hidden">
+          <div class="admin-section"><h3>Conferme di lettura</h3><p>Controlla chi ha letto le comunicazioni ufficiali.</p><div id="receiptList" class="list"></div></div>
+        </div>
       </section>
       <section id="filesPane" class="panel pane hidden">
         <div class="section-head"><div><h2>Archivio documenti</h2><p>File condivisi con gli utenti autorizzati.</p></div></div>
