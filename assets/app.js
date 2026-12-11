@@ -54,14 +54,26 @@
 
   $("loginForm").addEventListener("submit",async e=>{
     e.preventDefault();
-    say("loginStatus","Accesso in corso…");
-    const {error}=await sb.auth.signInWithPassword({
-      email:$("email").value,
-      password:$("password").value
-    });
-    if(error){say("loginStatus",error.message);return;}
-    say("loginStatus","");
-    await enter();
+    const button=$("loginForm").querySelector('button[type="submit"]');
+    button.disabled=true;
+    button.textContent="Accesso in corso…";
+    say("loginStatus","Verifica delle credenziali…");
+    try {
+      const {data,error}=await sb.auth.signInWithPassword({
+        email:$("email").value.trim(),
+        password:$("password").value
+      });
+      if(error){say("loginStatus","Accesso non riuscito: "+error.message);return;}
+      if(!data?.user){say("loginStatus","Accesso non completato: Supabase non ha restituito un utente.");return;}
+      say("loginStatus","Credenziali verificate. Caricamento del profilo…");
+      await enter();
+    } catch(err) {
+      console.error("Errore durante l'accesso:",err);
+      say("loginStatus","Errore durante il caricamento: "+(err?.message||String(err))+". Riprova aggiornando la pagina.");
+    } finally {
+      button.disabled=false;
+      button.textContent="Accedi";
+    }
   });
 
   $("logout").addEventListener("click",async()=>{
