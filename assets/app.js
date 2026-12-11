@@ -1,0 +1,65 @@
+(() => {
+  const cfg = window.APP_CONFIG || {};
+  const configured = cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes("INSERISCI") && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes("INSERISCI");
+  const $ = id => document.getElementById(id);
+  let sb, profile, activeConversation = null, channel = null;
+  const say = (id, msg) => { $(id).textContent = msg || ""; };
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  if (!configured || !window.supabase) { say("loginStatus","Configurazione Supabase da completare in assets/config.js."); return; }
+  sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+
+  async function boot() {
+    const {data:{session}} = await sb.auth.getSession();
+    if (session) await enter();
+  }
+  async function enter() {
+    const {data:{user}} = await sb.auth.getUser();
+    if (!user) return;
+    const {data,error} = await sb.from("profiles").select("display_name,role,is_active").eq("id",user.id).single();
+    if (error || !data || !data.is_active) { await sb.auth.signOut(); say("loginStatus","Account non attivo o profilo non configurato. Contatta l'amministratore."); return; }
+    profile = data;
+    $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden"); $("logout").classList.remove("hidden");
+    $("welcomeTitle").textContent = `Ciao, ${profile.display_name}`;
+    $("roleChip").textContent = profile.role === "ispettore" ? "ISPETTORE" : "COMANDANTE";
+    $("officialForm").classList.toggle("hidden",profile.role !== "ispettore");
+    await Promise.all([loadConversations(),loadOfficial(),loadFiles()]);
+  }
+  $("loginForm").addEventListener("submit",async e=>{e.preventDefault();say("loginStatus","Accesso in corso…");const {error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){say("loginStatus",error.message);return;}say("loginStatus","");await enter();});
+  $("logout").addEventListener("click",async()=>{if(channel)await sb.removeChannel(channel);await sb.auth.signOut();location.reload();});
+  $("resetPassword").addEventListener("click",async()=>{const email=$("email").value.trim();if(!email){say("loginStatus","Inserisci prima la tua e-mail.");return;}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});say("loginStatus",error?error.message:"Se l'indirizzo è registrato, riceverai le istruzioni.");});
+  document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));["messages","official","files"].forEach(x=>$(`${x}Pane`).classList.toggle("hidden",x!==b.dataset.tab));}));
+  async function loadConversations(){
+    const {data,error}=await sb.from("conversation_members").select("conversation_id,conversations(id,title,kind,updated_at)").eq("user_id",(await sb.auth.getUser()).data.user.id);
+    const el=$("conversationList"); if(error){el.textContent=error.message;return;} el.innerHTML="";
+    (data||[]).map(x=>x.conversations).filter(Boolean).sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at)).forEach(c=>{const d=document.createElement("button");d.className="list-item";d.innerHTML=`<span><strong>${esc(c.title||"Conversazione")}</strong><small>${esc(c.kind==="group"?"Gruppo":"Chat privata")}</small></span><span>Apri →</span>`;d.addEventListener("click",()=>openChat(c));el.append(d);});
+    if(!el.children.length)el.innerHTML='<p class="muted">Nessuna conversazione disponibile.</p>';
+  }
+  async function openChat(c){
+    activeConversation=c; $("chatPanel").classList.remove("hidden");$("conversationList").classList.add("hidden");$("chatTitle").textContent=c.title||"Conversazione";await loadMessages();
+    if(channel)await sb.removeChannel(channel);
+    channel=sb.channel("chat-"+c.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:`conversation_id=eq.${c.id}`},loadMessages).subscribe();
+  }
+  $("backChats").addEventListener("click",async()=>{$("chatPanel").classList.add("hidden");$("conversationList").classList.remove("hidden");if(channel){await sb.removeChannel(channel);channel=null;}});
+  async function loadMessages(){
+    if(!activeConversation)return;
+    const {data,error}=await sb.from("messages").select("id,body,created_at,sender_id,profiles(display_name)").eq("conversation_id",activeConversation.id).order("created_at");
+    const el=$("messageList");if(error){el.textContent=error.message;return;}const me=(await sb.auth.getUser()).data.user.id;
+    el.innerHTML=(data||[]).map(m=>`<div class="bubble ${m.sender_id===me?"mine":""}">${esc(m.body)}<small>${esc(m.profiles?.display_name||"Utente")} · ${new Date(m.created_at).toLocaleString("it-IT")}</small></div>`).join("");el.scrollTop=el.scrollHeight;
+  }
+  $("sendMessage").addEventListener("submit",async e=>{e.preventDefault();const body=$("messageText").value.trim();if(!body||!activeConversation)return;const {error}=await sb.from("messages").insert({conversation_id:activeConversation.id,body});if(error){alert(error.message);return;}$("messageText").value="";await loadMessages();});
+  $("newConversation").addEventListener("click",()=>alert("La creazione di chat e gruppi viene gestita dall'Ispettore tramite il pannello amministrativo: modulo da completare prima del rilascio."));
+  async function loadOfficial(){
+    const {data,error}=await sb.from("official_notices").select("id,title,body,created_at,profiles(display_name)").order("created_at",{ascending:false});
+    const el=$("officialList");if(error){el.textContent=error.message;return;}el.innerHTML=(data||[]).map(n=>`<article class="list-item"><div><strong>${esc(n.title)}</strong><p>${esc(n.body)}</p><small>${new Date(n.created_at).toLocaleString("it-IT")} · ${esc(n.profiles?.display_name||"Ispettore")}</small></div></article>`).join("")||'<p class="muted">Nessuna comunicazione pubblicata.</p>';
+  }
+  $("officialForm").addEventListener("submit",async e=>{e.preventDefault();const {error}=await sb.from("official_notices").insert({title:$("officialTitle").value.trim(),body:$("officialBody").value.trim()});if(error){alert(error.message);return;}$("officialTitle").value="";$("officialBody").value="";await loadOfficial();});
+  async function loadFiles(){
+    const {data,error}=await sb.storage.from("documenti").list("",{limit:100,sortBy:{column:"created_at",order:"desc"}});
+    const el=$("fileList");if(error){el.textContent=error.message;return;}el.innerHTML="";
+    for(const f of data||[]){const {data:link}=await sb.storage.from("documenti").createSignedUrl(f.name,300);const a=document.createElement("a");a.className="list-item";a.href=link?.signedUrl||"#";a.target="_blank";a.rel="noopener";a.textContent=f.name;el.append(a);}
+    if(!el.children.length)el.innerHTML='<p class="muted">Nessun documento disponibile.</p>';
+  }
+  $("uploadForm").addEventListener("submit",async e=>{e.preventDefault();const f=$("fileInput").files[0];if(!f)return;const safe=f.name.replace(/[^a-zA-Z0-9._-]/g,"_");const path=`${(await sb.auth.getUser()).data.user.id}/${Date.now()}-${safe}`;const {error}=await sb.storage.from("documenti").upload(path,f,{upsert:false});if(error){alert(error.message);return;} $("fileInput").value="";await loadFiles();});
+  boot();
+  if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+})();
