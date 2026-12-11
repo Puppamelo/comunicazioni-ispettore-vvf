@@ -23,10 +23,24 @@
       return;
     }
     profile = data;
+    if (profile.role === "ispettore" && (!profile.nome || profile.nome.trim().toLowerCase() === "ispettore")) {
+      const nomeInserito = prompt("Benvenuto. Inserisci il tuo nome di battesimo per configurare il profilo:");
+      if (!nomeInserito || !nomeInserito.trim()) {
+        await sb.auth.signOut();
+        say("loginStatus","Per proseguire, l'Ispettore deve inserire il proprio nome.");
+        return;
+      }
+      const { error: nomeError } = await sb.from("profiles").update({ nome: nomeInserito.trim() }).eq("id", user.id);
+      if (nomeError) {
+        say("loginStatus","Non è stato possibile salvare il nome: " + nomeError.message);
+        return;
+      }
+      profile.nome = nomeInserito.trim();
+    }
     $("loginView").classList.add("hidden");
     $("appView").classList.remove("hidden");
     $("logout").classList.remove("hidden");
-    const nomeDiBattesimo = (profile.nome || profile.display_name || "").trim().split(/\\s+/)[0];
+    const nomeDiBattesimo = (profile.nome || profile.display_name || "").trim().split(/\s+/)[0];
     $("welcomeTitle").textContent = nomeDiBattesimo && nomeDiBattesimo.toLowerCase() !== "ispettore" ? `Ciao, ${nomeDiBattesimo}` : "Ciao";
     $("roleChip").textContent = profile.role === "ispettore" ? "ISPETTORE" : "COMANDANTE";
     $("officialForm").classList.toggle("hidden",profile.role !== "ispettore");
