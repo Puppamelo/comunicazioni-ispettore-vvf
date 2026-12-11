@@ -449,7 +449,7 @@
     const safe=f.name.replace(/[^a-zA-Z0-9._-]/g,"_");
     const path=`${(await sb.auth.getUser()).data.user.id}/${Date.now()}-${safe}`;
 
-    const {error}=await sb.storage.from("documenti").upload(path,f,{upsert:false});
+    const {error}=await sb.storage.from("documenti").upload(path,f,{upsert:false,contentType:f.type|| (f.name.toLowerCase().endsWith(".mp3")?"audio/mpeg":undefined)});
 
     if(error){alert(error.message);return;}
 
