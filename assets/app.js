@@ -574,33 +574,36 @@
       const nome=[p.nome,p.cognome].filter(Boolean).join(" ")||p.display_name||p.email||"Utente";
       label.innerHTML="<strong>"+esc(nome)+"</strong><small>"+esc(p.email||"")+" · "+esc(p.cellulare||"Cellulare non inserito")+" · "+esc(assigned.get(p.id)||"Non assegnato")+" · "+esc(p.role==="vice_ispettore"?"Vice Ispettore":p.role==="ispettore"?"Ispettore":"Comandante")+" · "+(p.is_active?"ATTIVO":"DISATTIVATO")+"</small>";
       row.append(label);
-      // I dati anagrafici del Comandante sono modificabili dall'area amministrativa.
-      if(p.role==="comandante" && p.is_active){
+      // Modifica dati e ruolo: disponibile solo nel pannello dei profili amministrativi.
+      if((p.role==="comandante" || p.role==="vice_ispettore") && p.is_active){
         const editor=document.createElement("details");
         editor.className="commander-editor";
         const summary=document.createElement("summary");
         summary.textContent="Modifica dati";
         const form=document.createElement("form");
         form.className="compose";
-        form.innerHTML='<label>Nome</label><input name="nome" maxlength="80" required><label>Cognome</label><input name="cognome" maxlength="80" required><label>Cellulare</label><input name="cellulare" type="tel" maxlength="30"><label>E-mail (non modificabile da qui)</label><input value="" type="email" disabled><button class="primary" type="submit">Salva modifiche</button>';
+        form.innerHTML='<label>Nome</label><input name="nome" maxlength="80" required><label>Cognome</label><input name="cognome" maxlength="80" required><label>Cellulare</label><input name="cellulare" type="tel" maxlength="30"><label>E-mail (non modificabile da qui)</label><input name="email" type="email" disabled><label>Ruolo</label><select name="role" required><option value="comandante">Comandante</option><option value="vice_ispettore">Vice Ispettore</option></select><button class="primary" type="submit">Salva modifiche</button>';
         form.elements.nome.value=p.nome||"";
         form.elements.cognome.value=p.cognome||"";
         form.elements.cellulare.value=p.cellulare||"";
-        form.querySelector('input[type="email"]').value=p.email||"";
+        form.elements.email.value=p.email||"";
+        form.elements.role.value=p.role;
         form.addEventListener("submit",async ev=>{
           ev.preventDefault();
           const nomeNuovo=form.elements.nome.value.trim();
           const cognomeNuovo=form.elements.cognome.value.trim();
+          const ruoloNuovo=form.elements.role.value;
           if(!nomeNuovo||!cognomeNuovo){alert("Nome e cognome sono obbligatori.");return;}
+          if(!["comandante","vice_ispettore"].includes(ruoloNuovo)){alert("Ruolo non valido.");return;}
+          if(ruoloNuovo!==p.role && !confirm("Confermi la modifica del ruolo di "+nome+" in "+(ruoloNuovo==="vice_ispettore"?"Vice Ispettore":"Comandante")+"?"))return;
           const save=form.querySelector('button[type="submit"]');
           save.disabled=true;
-          const {error}=await sb.from("profiles").update({
-            nome:nomeNuovo,cognome:cognomeNuovo,
-            cellulare:form.elements.cellulare.value.trim(),
-            display_name:(nomeNuovo+" "+cognomeNuovo).trim()
-          }).eq("id",p.id);
+          const {data,error}=await sb.functions.invoke("admin-update-personnel",{body:{
+            user_id:p.id,nome:nomeNuovo,cognome:cognomeNuovo,
+            cellulare:form.elements.cellulare.value.trim(),role:ruoloNuovo
+          }});
           save.disabled=false;
-          if(error){alert("Modifica non riuscita: "+error.message);return;}
+          if(error||data?.error){alert("Modifica non riuscita: "+(data?.error||error.message));return;}
           await loadPersonnel();
         });
         editor.append(summary,form);
