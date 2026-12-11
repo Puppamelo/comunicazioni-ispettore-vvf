@@ -48,6 +48,7 @@
     $("roleChip").textContent = profile.role === "ispettore" ? "ISPETTORE" : profile.role === "vice_ispettore" ? "VICE ISPETTORE" : "COMANDANTE";
     $("officialForm").classList.toggle("hidden",!isManager(profile.role));
     $("adminTab").classList.toggle("hidden",!isManager(profile.role));
+    $("newChatTools")?.classList.toggle("hidden",!isManager(profile.role));
     $("transferInspectorPanel")?.classList.toggle("hidden",profile.role!=="ispettore");
     await Promise.all([loadConversations(),loadOfficial(),loadFiles()]);
     if(isManager(profile.role)) await loadPrivateCorpi();
