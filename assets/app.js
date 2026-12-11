@@ -505,25 +505,35 @@
       row.append(label);
       // I dati anagrafici del Comandante sono modificabili dall'area amministrativa.
       if(p.role==="comandante" && p.is_active){
-        const editBtn=document.createElement("button");
-        editBtn.className="secondary";
-        editBtn.textContent="Modifica dati";
-        editBtn.addEventListener("click",async()=>{
-          const nuovoNome=prompt("Nome:",p.nome||"");
-          if(nuovoNome===null)return;
-          const nuovoCognome=prompt("Cognome:",p.cognome||"");
-          if(nuovoCognome===null)return;
-          const nuovoCellulare=prompt("Cellulare:",p.cellulare||"");
-          if(nuovoCellulare===null)return;
+        const editor=document.createElement("details");
+        editor.className="commander-editor";
+        const summary=document.createElement("summary");
+        summary.textContent="Modifica dati";
+        const form=document.createElement("form");
+        form.className="compose";
+        form.innerHTML='<label>Nome</label><input name="nome" maxlength="80" required><label>Cognome</label><input name="cognome" maxlength="80" required><label>Cellulare</label><input name="cellulare" type="tel" maxlength="30"><label>E-mail (non modificabile da qui)</label><input value="" type="email" disabled><button class="primary" type="submit">Salva modifiche</button>';
+        form.elements.nome.value=p.nome||"";
+        form.elements.cognome.value=p.cognome||"";
+        form.elements.cellulare.value=p.cellulare||"";
+        form.querySelector('input[type="email"]').value=p.email||"";
+        form.addEventListener("submit",async ev=>{
+          ev.preventDefault();
+          const nomeNuovo=form.elements.nome.value.trim();
+          const cognomeNuovo=form.elements.cognome.value.trim();
+          if(!nomeNuovo||!cognomeNuovo){alert("Nome e cognome sono obbligatori.");return;}
+          const save=form.querySelector('button[type="submit"]');
+          save.disabled=true;
           const {error}=await sb.from("profiles").update({
-            nome:nuovoNome.trim(),cognome:nuovoCognome.trim(),
-            cellulare:nuovoCellulare.trim(),
-            display_name:(nuovoNome.trim()+" "+nuovoCognome.trim()).trim()
+            nome:nomeNuovo,cognome:cognomeNuovo,
+            cellulare:form.elements.cellulare.value.trim(),
+            display_name:(nomeNuovo+" "+cognomeNuovo).trim()
           }).eq("id",p.id);
+          save.disabled=false;
           if(error){alert("Modifica non riuscita: "+error.message);return;}
           await loadPersonnel();
         });
-        row.append(editBtn);
+        editor.append(summary,form);
+        row.append(editor);
       }
       // Rimozione operativa: blocca l'accesso e conserva lo storico dei messaggi.
       if(p.role==="comandante" && p.id!==currentUserId){
