@@ -359,6 +359,7 @@
       const body=m.body?'<div class="bubble-body">'+esc(m.body)+'</div>':"";
       return '<div class="bubble '+(m.sender_id===me?"mine":"")+'" data-message-id="'+esc(m.id)+'">'+quote+body+attachment+'<small>'+esc(senderName)+' · '+new Date(m.created_at).toLocaleString("it-IT")+'</small><div class="reaction-row">'+reactionsHtml+'</div><div class="message-actions"><button type="button" class="message-action" data-action="reply" data-id="'+esc(m.id)+'">Rispondi</button><button type="button" class="message-action" data-action="pin" data-id="'+esc(m.id)+'">'+pinLabel+'</button></div></div>';
     }).join("");
+    filterVisibleMessages();
     for(const m of data||[]){
       if(!m.attachment_path)continue;
       const target=el.querySelector('[data-attachment="'+CSS.escape(m.id)+'"]');
@@ -431,42 +432,77 @@
     target?.scrollIntoView({behavior:"smooth",block:"center"});
   });
 
-  let selectedAttachment=null;
+  let selectedAttachments=[];
   let activeRecorder=null;
   let recorderStream=null;
   let discardRecording=false;
-  let attachmentPreviewUrl=null;
+  let attachmentPreviewUrls=[];
   const attachmentInput=$("fileAttachment");
-  const showAttachmentPreview=file=>{
+  const clearAttachmentPreview=()=>{
+    attachmentPreviewUrls.forEach(url=>URL.revokeObjectURL(url));
+    attachmentPreviewUrls=[];
+    $("attachmentPreview").innerHTML="";
+  };
+  const showAttachmentPreview=()=>{
     const preview=$("attachmentPreview");
-    if(attachmentPreviewUrl){URL.revokeObjectURL(attachmentPreviewUrl);attachmentPreviewUrl=null;}
-    preview.innerHTML="";
-    if(!file){preview.classList.add("hidden");return;}
-    const label=document.createElement("span");
-    label.textContent="Allegato: "+file.name+" ("+(file.size/1024/1024).toFixed(1)+" MB)";
-    preview.append(label);
-    const remove=document.createElement("button");
-    remove.type="button";remove.className="message-action";remove.textContent="Rimuovi allegato";
-    remove.addEventListener("click",()=>{
-      selectedAttachment=null;attachmentInput.value="";
-      if(attachmentPreviewUrl){URL.revokeObjectURL(attachmentPreviewUrl);attachmentPreviewUrl=null;}
-      preview.innerHTML="";preview.classList.add("hidden");
+    clearAttachmentPreview();
+    if(!selectedAttachments.length){preview.classList.add("hidden");return;}
+    selectedAttachments.forEach((file,index)=>{
+      const item=document.createElement("div");
+      item.className="attachment-preview-item";
+      const label=document.createElement("span");
+      label.textContent=file.name+" ("+(file.size/1024/1024).toFixed(1)+" MB)";
+      item.append(label);
+      const remove=document.createElement("button");
+      remove.type="button";remove.className="message-action";remove.textContent="Rimuovi";
+      remove.addEventListener("click",()=>{
+        selectedAttachments.splice(index,1);
+        showAttachmentPreview();
+        attachmentInput.value="";
+      });
+      item.append(remove);
+      if(file.type.startsWith("image/")){
+        const url=URL.createObjectURL(file);attachmentPreviewUrls.push(url);
+        const img=document.createElement("img");img.className="chat-image attachment-local-preview";img.src=url;img.alt="Anteprima allegato";item.append(img);
+      }else if(file.type.startsWith("audio/")){
+        const url=URL.createObjectURL(file);attachmentPreviewUrls.push(url);
+        const audio=document.createElement("audio");audio.controls=true;audio.src=url;item.append(audio);
+      }
+      preview.append(item);
     });
-    preview.append(remove);
-    if(file.type.startsWith("image/")){
-      attachmentPreviewUrl=URL.createObjectURL(file);
-      const img=document.createElement("img");img.className="chat-image attachment-local-preview";img.src=attachmentPreviewUrl;img.alt="Anteprima allegato";preview.append(img);
-    }else if(file.type.startsWith("audio/")){
-      attachmentPreviewUrl=URL.createObjectURL(file);
-      const audio=document.createElement("audio");audio.controls=true;audio.src=attachmentPreviewUrl;preview.append(audio);
-    }
     preview.classList.remove("hidden");
   };
   $("attachFile")?.addEventListener("click",()=>attachmentInput?.click());
   attachmentInput?.addEventListener("change",()=>{
-    selectedAttachment=attachmentInput.files?.[0]||null;
-    showAttachmentPreview(selectedAttachment);
+    const incoming=Array.from(attachmentInput.files||[]);
+    if(!incoming.length)return;
+    const allImages=incoming.every(file=>file.type.startsWith("image/"));
+    if(incoming.length>1&&!allImages){say("chatSendStatus","Seleziona più foto insieme oppure un solo documento o vocale.");attachmentInput.value="";return;}
+    if(incoming.length>10){say("chatSendStatus","Puoi inviare al massimo 10 foto per volta.");attachmentInput.value="";return;}
+    if(incoming.some(file=>file.size>20*1024*1024)){say("chatSendStatus","Ogni file deve essere inferiore a 20 MB.");attachmentInput.value="";return;}
+    selectedAttachments=incoming;
+    showAttachmentPreview();
+    say("chatSendStatus","");
   });
+  const compressImage=async file=>{
+    if(!file.type.startsWith("image/")||!window.createImageBitmap)return file;
+    try{
+      const bitmap=await createImageBitmap(file);
+      const scale=Math.min(1,1920/Math.max(bitmap.width,bitmap.height));
+      if(scale===1&&file.size<350*1024){bitmap.close?.();return file;}
+      const canvas=document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+      canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
+      bitmap.close?.();
+      const type=file.type==="image/png"?"image/png":"image/jpeg";
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,type,type==="image/jpeg"?0.82:undefined));
+      if(!blob)return file;
+      const extension=type==="image/png"?".png":".jpg";
+      const name=file.name.replace(/\.[^.]+$/,"")+extension;
+      return new File([blob],name,{type,lastModified:Date.now()});
+    }catch(error){console.warn("Compressione immagine non disponibile:",error);return file;}
+  };
   $("recordVoice")?.addEventListener("click",async()=>{
     const button=$("recordVoice");
     if(activeRecorder&&activeRecorder.state==="recording"){activeRecorder.stop();button.textContent="🎙";button.classList.remove("recording");$("cancelVoice").classList.add("hidden");return;}
@@ -481,13 +517,13 @@
         const type=activeRecorder.mimeType||"audio/webm";
         if(!discardRecording){
           const ext=type.includes("ogg")?"ogg":type.includes("mp4")?"m4a":"webm";
-          selectedAttachment=new File([new Blob(chunks,{type})],"messaggio-vocale."+ext,{type});
-          $("fileAttachment").value="";
-          showAttachmentPreview(selectedAttachment);
+          selectedAttachments=[new File([new Blob(chunks,{type})],"messaggio-vocale."+ext,{type})];
+          attachmentInput.value="";
+          showAttachmentPreview();
         }else{
-          selectedAttachment=null;
+          selectedAttachments=[];
           $("attachmentPreview").classList.add("hidden");
-          $("attachmentPreview").innerHTML="";
+          clearAttachmentPreview();
           say("chatSendStatus","Registrazione annullata.");
         }
         discardRecording=false;
@@ -510,40 +546,68 @@
   $("sendMessage").addEventListener("submit",async e=>{
     e.preventDefault();
     const body=$("messageText").value.trim();
-    const file=selectedAttachment;
-    if((!body&&!file)||!activeConversation)return;
+    const files=[...selectedAttachments];
+    if((!body&&!files.length)||!activeConversation)return;
     const submit=$("sendMessage").querySelector('button[type="submit"]');
     submit.disabled=true;
     say("chatSendStatus","Invio in corso…");
     const userId=(await sb.auth.getUser()).data.user.id;
-    let attachmentPath=null;
-    if(file){
+    const allowed=["image/jpeg","image/png","application/pdf","audio/webm","audio/ogg","audio/mpeg","audio/mp4","audio/aac"];
+    let sent=0;
+    const total=Math.max(1,files.length);
+    for(let index=0;index<files.length;index++){
+      const file=await compressImage(files[index]);
       const mime=(file.type||"application/octet-stream").split(";")[0];
-      const allowed=["image/jpeg","image/png","application/pdf","audio/webm","audio/ogg","audio/mpeg","audio/mp4","audio/aac"];
       if(file.size>20*1024*1024||!allowed.includes(mime)){
-        submit.disabled=false;say("chatSendStatus","Formato non supportato o file superiore a 20 MB.");return;
+        submit.disabled=false;
+        say("chatSendStatus","Formato non supportato o file superiore a 20 MB. Inviati "+sent+" di "+files.length+".");
+        return;
       }
       const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100);
-      attachmentPath=activeConversation.id+"/"+userId+"/"+crypto.randomUUID()+"-"+safe;
+      const attachmentPath=activeConversation.id+"/"+userId+"/"+crypto.randomUUID()+"-"+safe;
       const {error:uploadError}=await sb.storage.from("chat-allegati").upload(attachmentPath,file,{upsert:false,contentType:mime});
-      if(uploadError){submit.disabled=false;say("chatSendStatus","Allegato non caricato: "+uploadError.message);return;}
+      if(uploadError){
+        submit.disabled=false;
+        say("chatSendStatus","Caricamento interrotto dopo "+sent+" di "+files.length+" allegati: "+uploadError.message);
+        return;
+      }
+      const payload={conversation_id:activeConversation.id,body:index===0?body:"",sender_id:userId,
+        attachment_path:attachmentPath,attachment_name:file.name,attachment_mime:mime,attachment_size:file.size};
+      if(selectedReply)payload.reply_to_id=selectedReply.id;
+      const {error:insertError}=await sb.from("messages").insert(payload);
+      if(insertError){
+        await sb.storage.from("chat-allegati").remove([attachmentPath]);
+        submit.disabled=false;
+        say("chatSendStatus","Invio interrotto dopo "+sent+" di "+files.length+" allegati: "+insertError.message);
+        return;
+      }
+      sent++;
     }
-    const payload={conversation_id:activeConversation.id,body,sender_id:userId};
-    if(selectedReply)payload.reply_to_id=selectedReply.id;
-    if(file){payload.attachment_path=attachmentPath;payload.attachment_name=file.name;payload.attachment_mime=(file.type||"application/octet-stream").split(";")[0];payload.attachment_size=file.size;}
-    const {error}=await sb.from("messages").insert(payload);
-    if(error){
-      if(attachmentPath)await sb.storage.from("chat-allegati").remove([attachmentPath]);
-      submit.disabled=false;say("chatSendStatus","Invio non riuscito: "+error.message);return;
+    if(!files.length){
+      const payload={conversation_id:activeConversation.id,body,sender_id:userId};
+      if(selectedReply)payload.reply_to_id=selectedReply.id;
+      const {error}=await sb.from("messages").insert(payload);
+      if(error){submit.disabled=false;say("chatSendStatus","Invio non riuscito: "+error.message);return;}
     }
     $("messageText").value="";
-    selectedAttachment=null;attachmentInput.value="";
-    $("attachmentPreview").classList.add("hidden");$("attachmentPreview").innerHTML="";
-    if(attachmentPreviewUrl){URL.revokeObjectURL(attachmentPreviewUrl);attachmentPreviewUrl=null;}
+    selectedAttachments=[];attachmentInput.value="";
+    $("attachmentPreview").classList.add("hidden");clearAttachmentPreview();
     selectedReply=null;$("replyPreview").classList.add("hidden");$("replyPreviewText").textContent="";
     submit.disabled=false;say("chatSendStatus","");
     await loadMessages();await markConversationRead(activeConversation);await loadConversations();
   });
+
+  $("messageSearch")?.addEventListener("input",()=>filterVisibleMessages());
+  $("mediaOnlyToggle")?.addEventListener("change",()=>filterVisibleMessages());
+  function filterVisibleMessages(){
+    const query=($("messageSearch")?.value||"").trim().toLocaleLowerCase("it");
+    const mediaOnly=!!$("mediaOnlyToggle")?.checked;
+    document.querySelectorAll("#messageList .bubble").forEach(bubble=>{
+      const text=bubble.textContent.toLocaleLowerCase("it");
+      const hasMedia=!!bubble.querySelector(".message-attachment");
+      bubble.classList.toggle("hidden",!!query&&!text.includes(query)||mediaOnly&&!hasMedia);
+    });
+  }
 
   // NUOVE CHAT: privata tramite Corpo oppure gruppo generale con tutto il personale.
   async function loadDirectContacts(){
