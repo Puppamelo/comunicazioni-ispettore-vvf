@@ -161,8 +161,94 @@
     say("pushStatus","Preferenza anteprima aggiornata.");
   });
 
+  let autoLockMinutes=5,autoLockTimer=null,lastActivityAt=Date.now(),sessionCheckBusy=false;
+  function resetAutoLockTimer(){
+    if(!profile||profile.role==="ispettore_designato")return;
+    lastActivityAt=Date.now();
+    clearTimeout(autoLockTimer);
+    autoLockTimer=setTimeout(()=>lockApp("Sessione bloccata per inattività. Accedi nuovamente."),autoLockMinutes*60*1000);
+  }
+  async function lockApp(reason){
+    if(!profile)return;
+    clearTimeout(autoLockTimer);profile=null;
+    await sb.auth.signOut({scope:"local"});
+    $("appView").classList.add("hidden");$("loginView").classList.remove("hidden");$("logout").classList.add("hidden");
+    say("loginStatus",reason);
+  }
+  async function checkActiveSession(){
+    if(!profile||sessionCheckBusy)return;
+    sessionCheckBusy=true;
+    try{
+      const {data,error}=await sb.rpc("is_active_user");
+      if(!error&&data===false)await lockApp("Sessione revocata da un altro dispositivo. Accedi nuovamente.");
+    }finally{sessionCheckBusy=false;}
+  }
+  ["pointerdown","keydown","touchstart","scroll"].forEach(eventName=>
+    window.addEventListener(eventName,resetAutoLockTimer,{passive:true})
+  );
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden||!profile)return;
+    if(Date.now()-lastActivityAt>=autoLockMinutes*60*1000)lockApp("Sessione bloccata per inattività.");
+    else checkActiveSession();
+  });
+  setInterval(checkActiveSession,30000);
+
+  async function loadDeviceSessions(){
+    const list=$("deviceSessionList");if(!list)return;
+    const {data,error}=await sb.rpc("list_my_sessions");
+    list.innerHTML="";
+    if(error){list.textContent="Dispositivi non disponibili: "+error.message;return;}
+    (data||[]).forEach(session=>{
+      const row=document.createElement("div");row.className="device-session-row";
+      const info=document.createElement("div");info.className="device-session-info";
+      const agent=document.createElement("strong");agent.textContent=session.user_agent||"Browser o dispositivo";
+      const meta=document.createElement("small");
+      meta.textContent=(session.is_current?"Sessione corrente · ":"")+
+        (session.updated_at?new Date(session.updated_at).toLocaleString("it-IT"):"Data non disponibile")+
+        (session.ip_address?" · IP "+session.ip_address:"");
+      info.append(agent,meta);row.append(info);
+      if(session.is_current){
+        const current=document.createElement("span");current.className="chip";current.textContent="Questo dispositivo";row.append(current);
+      }else{
+        const revoke=document.createElement("button");revoke.type="button";revoke.className="message-action danger";revoke.textContent="Disconnetti";
+        revoke.onclick=async()=>{
+          if(!confirm("Disconnettere questo dispositivo? La sessione verrà revocata."))return;
+          revoke.disabled=true;
+          const {data:ok,error:revokeError}=await sb.rpc("revoke_my_session",{p_session_id:session.session_id});
+          if(revokeError||!ok){revoke.disabled=false;alert("Disconnessione non riuscita: "+(revokeError?.message||"sessione non trovata"));return;}
+          await loadDeviceSessions();
+        };
+        row.append(revoke);
+      }
+      list.append(row);
+    });
+    if(!list.children.length)list.textContent="Nessuna sessione attiva.";
+  }
+  async function loadSecuritySettings(){
+    const {data,error}=await sb.from("profiles").select("auto_lock_minutes").eq("id",profile.id).single();
+    if(error){say("pushStatus","Impostazioni sicurezza non disponibili: "+error.message);return;}
+    autoLockMinutes=Number(data.auto_lock_minutes)||5;
+    $("autoLockMinutes").value=String(autoLockMinutes);
+    resetAutoLockTimer();
+    await loadDeviceSessions();
+  }
+  $("refreshSessions")?.addEventListener("click",loadDeviceSessions);
+  $("autoLockMinutes")?.addEventListener("change",async()=>{
+    const value=Number($("autoLockMinutes").value);
+    const {error}=await sb.rpc("update_my_auto_lock_minutes",{p_minutes:value});
+    if(error){$("autoLockMinutes").value=String(autoLockMinutes);say("pushStatus","Impostazione blocco non salvata: "+error.message);return;}
+    autoLockMinutes=value;resetAutoLockTimer();
+  });
+
   async function enter() {
     const {data:{user}} = await sb.auth.getUser();
+    if (!user) return;
+    const {data:sessionActive,error:sessionCheckError}=await sb.rpc("is_active_user");
+    if(sessionCheckError||sessionActive!==true){
+      await sb.auth.signOut({scope:"local"});
+      say("loginStatus","Sessione non valida o revocata. Accedi nuovamente.");
+      return;
+    }
     if (!user) return;
     const {data,error} = await sb.from("profiles").select("display_name,nome,cognome,cellulare,email,role,is_active,account_deleted_at").eq("id",user.id).single();
     if (error || !data || !data.is_active) {
@@ -210,6 +296,7 @@
     $("adminTab").setAttribute("aria-hidden",String(!isManager(profile.role)));
     $("newChatTools")?.classList.toggle("hidden",!isManager(profile.role));
     $("transferInspectorPanel")?.classList.toggle("hidden",profile.role!=="ispettore");
+    await loadSecuritySettings();
     const startupTasks=[loadConversations(),loadOfficial(),loadFiles(),loadDirectContacts()];
     if(isManager(profile.role)){
       startupTasks.push(loadPrivateCorpi());
