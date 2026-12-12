@@ -41,7 +41,7 @@ Deno.serve(async (req: Request) => {
   if (role === "ispettore_designato") {
     if (actor.role !== "ispettore")
       return json({ error: "Solo l'Ispettore in carica può invitare il successore." }, 403);
-    if (actor.email && actor.email.toLowerCase() === email)
+    if ((actor.email || user.email || "").toLowerCase() === email)
       return json({ error: "Il successore deve usare un indirizzo e-mail diverso." }, 400);
     const { data: existingTransfer, error: transferCheckError } = await admin.from("inspector_transfers")
       .select("id").eq("outgoing_user_id", user.id).in("status", ["invited", "accepted"]).maybeSingle();
