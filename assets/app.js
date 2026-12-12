@@ -441,6 +441,14 @@
     const label=document.createElement("span");
     label.textContent="Allegato: "+file.name+" ("+(file.size/1024/1024).toFixed(1)+" MB)";
     preview.append(label);
+    const remove=document.createElement("button");
+    remove.type="button";remove.className="message-action";remove.textContent="Rimuovi allegato";
+    remove.addEventListener("click",()=>{
+      selectedAttachment=null;attachmentInput.value="";
+      if(attachmentPreviewUrl){URL.revokeObjectURL(attachmentPreviewUrl);attachmentPreviewUrl=null;}
+      preview.innerHTML="";preview.classList.add("hidden");
+    });
+    preview.append(remove);
     if(file.type.startsWith("image/")){
       attachmentPreviewUrl=URL.createObjectURL(file);
       const img=document.createElement("img");img.className="chat-image attachment-local-preview";img.src=attachmentPreviewUrl;img.alt="Anteprima allegato";preview.append(img);
