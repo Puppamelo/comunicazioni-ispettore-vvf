@@ -55,6 +55,7 @@
     const startupTasks=[loadConversations(),loadOfficial(),loadFiles()];
     if(isManager(profile.role)){
       startupTasks.push(loadPrivateCorpi());
+      startupTasks.push(loadGroupPeople());
       startupTasks.push(loadAdminPanel());
     }
     // Un errore in una sezione non deve bloccare il caricamento delle altre.
@@ -132,7 +133,7 @@
   async function loadConversations(){
     const me=(await sb.auth.getUser()).data.user.id;
     const {data,error}=await sb.from("conversation_members")
-      .select("conversation_id,archived_at,category,last_read_at,conversations(id,title,kind,updated_at,archived_at)")
+      .select("conversation_id,archived_at,category,last_read_at,conversations(id,title,kind,description,updated_at,archived_at)")
       .eq("user_id",me);
     const el=$("conversationList");
     if(error){el.textContent=error.message;return;}
@@ -237,6 +238,7 @@
     $("chatPanel").classList.remove("hidden");
     $("messengerLayout")?.classList.toggle("mobile-chat-open",window.matchMedia("(max-width: 760px)").matches);
     $("chatTitle").textContent=c.title||"Conversazione";
+    if($("chatSubtitle"))$("chatSubtitle").textContent=c.description||"Messaggistica riservata VVF";
     await markConversationRead(c);
     await loadPinnedMessage();
     await loadMessages();
@@ -508,7 +510,26 @@
     if(!(corpi.data||[]).length)select.innerHTML='<option value="">Nessun Corpo registrato</option>';
   }
 
-  async function createConversation(title,kind,selectedPeople){
+  async function loadGroupPeople(){
+    const select=$("groupPeopleSelect");
+    if(!select)return;
+    const me=(await sb.auth.getUser()).data.user.id;
+    const {data,error}=await sb.from("profiles")
+      .select("id,nome,cognome,display_name,role")
+      .eq("is_active",true).is("account_deleted_at",null).neq("id",me)
+      .order("cognome");
+    if(error){select.innerHTML='<option disabled>Errore nel caricamento del personale</option>';say("newChatStatus","Impossibile caricare i partecipanti: "+error.message);return;}
+    select.innerHTML="";
+    (data||[]).forEach(person=>{
+      const option=document.createElement("option");
+      option.value=person.id;
+      option.textContent=[person.nome,person.cognome].filter(Boolean).join(" ")||person.display_name||"Utente";
+      select.append(option);
+    });
+    if(!select.options.length)select.innerHTML='<option disabled>Nessun altro utente attivo</option>';
+  }
+
+  async function createConversation(title,kind,selectedPeople,description=""){
     const me=(await sb.auth.getUser()).data.user.id;
     const {data:mine,error:mineError}=await sb.from("conversation_members")
       .select("conversation_id,conversations(id,title,kind,updated_at,archived_at)")
@@ -531,15 +552,15 @@
         const found=candidates.find(x=>{const set=byChat.get(x.conversation_id);return set?.size===2&&set.has(me)&&set.has(otherId);});
         if(found)conv=found.conversations;
       }
-    }else if(kind==="group"){
+    }else if(kind==="group" && title==="Gruppo generale"){
       const found=candidates.find(x=>x.conversations?.title===title);
       if(found)conv=found.conversations;
     }
 
     if(!conv){
       const {data:created,error}=await sb.from("conversations")
-        .insert({title,kind,created_by:me})
-        .select("id,title,kind,updated_at,archived_at").single();
+        .insert({title,kind,created_by:me,description:description||null})
+        .select("id,title,kind,description,updated_at,archived_at").single();
       if(error){say("newChatStatus","Creazione non riuscita: "+error.message);return;}
       conv=created;
       const {error:memberError}=await sb.from("conversation_members")
@@ -580,6 +601,21 @@
     if(!target){say("newChatStatus","Il Comandante del Corpo non ha un account attivo.");return;}
     const nome=[target.nome,target.cognome].filter(Boolean).join(" ")||target.display_name||"Comandante";
     await createConversation(corpi.nome+" · "+nome,"direct",[target]);
+  });
+
+  $("createGroupForm")?.addEventListener("submit",async e=>{
+    e.preventDefault();
+    if(!isManager(profile?.role)){say("newChatStatus","Non hai i permessi per creare gruppi.");return;}
+    const title=$("groupName").value.trim();
+    const description=$("groupDescription").value.trim();
+    const selectedPeople=Array.from($("groupPeopleSelect").selectedOptions).map(option=>({id:option.value}));
+    if(!title){say("newChatStatus","Inserisci il nome del gruppo.");return;}
+    if(!selectedPeople.length){say("newChatStatus","Seleziona almeno un partecipante.");return;}
+    const button=$("createGroupForm").querySelector('button[type="submit"]');
+    button.disabled=true;
+    await createConversation(title,"group",selectedPeople,description);
+    button.disabled=false;
+    if(!$("newChatStatus").textContent){$("createGroupForm").reset();}
   });
 
   $("createAllGroup")?.addEventListener("click",async()=>{
