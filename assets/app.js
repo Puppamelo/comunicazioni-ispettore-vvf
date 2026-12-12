@@ -2,7 +2,7 @@
   const cfg = window.APP_CONFIG || {};
   const configured = cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes("INSERISCI") && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes("INSERISCI");
   const $ = id => document.getElementById(id);
-  let sb, profile, activeConversation = null, channel = null, showArchivedChats = false;
+  let sb, profile, activeConversation = null, channel = null, showArchivedChats = false, selectedReply = null, pinnedMessageId = null;
   const say = (id, msg) => { $(id).textContent = msg || ""; };
   const normalizedRole = role => String(role || "").trim().toLowerCase();
   const isManager = role => ["ispettore", "vice_ispettore"].includes(normalizedRole(role));
@@ -223,6 +223,7 @@
     $("messengerLayout")?.classList.toggle("mobile-chat-open",window.matchMedia("(max-width: 760px)").matches);
     $("chatTitle").textContent=c.title||"Conversazione";
     await markConversationRead(c);
+    await loadPinnedMessage();
     await loadMessages();
     await loadConversations();
 
@@ -247,11 +248,26 @@
     }
   });
 
+  async function loadPinnedMessage(){
+    if(!activeConversation)return;
+    const {data:pin,error}=await sb.from("conversation_pins")
+      .select("message_id,pinned_by,created_at")
+      .eq("conversation_id",activeConversation.id).maybeSingle();
+    const banner=$("pinnedMessage");
+    if(error){banner.classList.add("hidden");pinnedMessageId=null;return;}
+    if(!pin){banner.classList.add("hidden");pinnedMessageId=null;return;}
+    const {data:message}=await sb.from("messages").select("id,body").eq("id",pin.message_id).eq("conversation_id",activeConversation.id).maybeSingle();
+    if(!message){banner.classList.add("hidden");pinnedMessageId=null;return;}
+    pinnedMessageId=pin.message_id;
+    $("pinnedMessageText").textContent=message.body;
+    banner.classList.remove("hidden");
+  }
+
   async function loadMessages(){
     if(!activeConversation)return;
 
     const {data,error}=await sb.from("messages")
-      .select("id,body,created_at,sender_id,profiles(display_name,role,nome,cognome)")
+      .select("id,body,reply_to_id,created_at,sender_id,profiles(display_name,role,nome,cognome)")
       .eq("conversation_id",activeConversation.id)
       .order("created_at");
 
@@ -259,28 +275,67 @@
     if(error){el.textContent=error.message;return;}
 
     const me=(await sb.auth.getUser()).data.user.id;
-
+    const byId=new Map((data||[]).map(m=>[m.id,m]));
     el.innerHTML=(data||[]).map(m=>{
       const sender=m.profiles||{};
       const senderName=sender.role==="ispettore"?"Ispettore":sender.role==="vice_ispettore"?"Vice Ispettore":([sender.nome,sender.cognome].filter(Boolean).join(" ")||sender.display_name||"Utente");
-      return `<div class="bubble ${m.sender_id===me?"mine":""}">${esc(m.body)}<small>${esc(senderName)} · ${new Date(m.created_at).toLocaleString("it-IT")}</small></div>`;
+      const parent=m.reply_to_id?byId.get(m.reply_to_id):null;
+      const quote=parent?`<div class="reply-quote">${esc(parent.body.slice(0,180))}</div>`:"";
+      const pinLabel=pinnedMessageId===m.id?"Rimuovi fissaggio":"Fissa in alto";
+      return `<div class="bubble ${m.sender_id===me?"mine":""}" data-message-id="${esc(m.id)}">${quote}<div class="bubble-body">${esc(m.body)}</div><small>${esc(senderName)} · ${new Date(m.created_at).toLocaleString("it-IT")}</small><div class="message-actions"><button type="button" class="message-action" data-action="reply" data-id="${esc(m.id)}">Rispondi</button><button type="button" class="message-action" data-action="pin" data-id="${esc(m.id)}">${pinLabel}</button></div></div>`;
     }).join("");
+
+    el.querySelectorAll("[data-action='reply']").forEach(button=>button.addEventListener("click",()=>{
+      const message=byId.get(button.dataset.id);if(!message)return;
+      selectedReply=message;
+      $("replyPreviewText").textContent=message.body.slice(0,180);
+      $("replyPreview").classList.remove("hidden");
+      $("messageText").focus();
+    }));
+    el.querySelectorAll("[data-action='pin']").forEach(button=>button.addEventListener("click",async()=>{
+      const messageId=button.dataset.id;
+      const me=(await sb.auth.getUser()).data.user.id;
+      if(pinnedMessageId===messageId){
+        const {error}=await sb.from("conversation_pins").delete().eq("conversation_id",activeConversation.id);
+        if(error){alert("Non è stato possibile rimuovere il messaggio fissato: "+error.message);return;}
+      }else{
+        const {error:removeError}=await sb.from("conversation_pins").delete().eq("conversation_id",activeConversation.id);
+        if(removeError){alert("Non è stato possibile aggiornare il messaggio fissato: "+removeError.message);return;}
+        const {error}=await sb.from("conversation_pins").insert({conversation_id:activeConversation.id,message_id:messageId,pinned_by:me});
+        if(error){alert("Non è stato possibile fissare il messaggio: "+error.message);return;}
+      }
+      await loadPinnedMessage();await loadMessages();
+    }));
 
     el.scrollTop=el.scrollHeight;
   }
+
+  $("clearReply").addEventListener("click",()=>{
+    selectedReply=null;
+    $("replyPreview").classList.add("hidden");
+    $("replyPreviewText").textContent="";
+  });
+
+  $("pinnedMessage").addEventListener("click",()=>{
+    if(!pinnedMessageId)return;
+    const target=$("messageList").querySelector(`[data-message-id="${CSS.escape(pinnedMessageId)}"]`);
+    target?.scrollIntoView({behavior:"smooth",block:"center"});
+  });
 
   $("sendMessage").addEventListener("submit",async e=>{
     e.preventDefault();
     const body=$("messageText").value.trim();
     if(!body||!activeConversation)return;
 
-    const {error}=await sb.from("messages").insert({
-      conversation_id:activeConversation.id,
-      body
-    });
+    const payload={conversation_id:activeConversation.id,body};
+    if(selectedReply)payload.reply_to_id=selectedReply.id;
+    const {error}=await sb.from("messages").insert(payload);
 
     if(error){alert(error.message);return;}
     $("messageText").value="";
+    selectedReply=null;
+    $("replyPreview").classList.add("hidden");
+    $("replyPreviewText").textContent="";
     await loadMessages();
     await markConversationRead(activeConversation);
     await loadConversations();
