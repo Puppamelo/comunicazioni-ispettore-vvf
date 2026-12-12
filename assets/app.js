@@ -5,6 +5,7 @@
   let sb, profile, activeConversation = null, channel = null, showArchivedChats = false, selectedReply = null, pinnedMessageId = null;
   const contactNames = new Map();
   const contactRoles = new Map();
+  let savedMessageIds = new Set();
   const say = (id, msg) => { $(id).textContent = msg || ""; };
   const normalizedRole = role => String(role || "").trim().toLowerCase();
   const isManager = role => ["ispettore", "vice_ispettore"].includes(normalizedRole(role));
@@ -332,10 +333,13 @@
     const el=$("messageList");
     if(error){el.textContent=error.message;return;}
     const me=(await sb.auth.getUser()).data.user.id;
-    const [{data:reactions,error:reactionError}]=await Promise.all([
-      sb.from("message_reactions").select("id,message_id,user_id,emoji").eq("conversation_id",activeConversation.id)
+    const [{data:reactions,error:reactionError},{data:savedRows,error:savedError}]=await Promise.all([
+      sb.from("message_reactions").select("id,message_id,user_id,emoji").eq("conversation_id",activeConversation.id),
+      sb.from("saved_messages").select("message_id").eq("user_id",me).eq("conversation_id",activeConversation.id)
     ]);
     if(reactionError) console.warn("Reazioni non disponibili:",reactionError.message);
+    if(savedError)console.warn("Messaggi salvati non disponibili:",savedError.message);
+    savedMessageIds=new Set((savedRows||[]).map(x=>x.message_id));
     const byId=new Map((data||[]).map(m=>[m.id,m]));
     const reactionGroups=new Map();
     (reactions||[]).forEach(r=>{
@@ -350,6 +354,7 @@
       const parent=m.reply_to_id?byId.get(m.reply_to_id):null;
       const quote=parent?'<div class="reply-quote">'+esc(parent.body.slice(0,180))+'</div>':"";
       const pinLabel=pinnedMessageId===m.id?"Rimuovi fissaggio":"Fissa in alto";
+      const saveLabel=savedMessageIds.has(m.id)?"Rimuovi dai salvati":"Salva";
       const mine=(reactionGroups.get(m.id)||[]);
       const reactionsHtml=emojiSet.map(emoji=>{
         const matches=mine.filter(x=>x.emoji===emoji);
@@ -357,7 +362,7 @@
       }).join("");
       const attachment=m.attachment_path?'<div class="message-attachment" data-attachment="'+esc(m.id)+'"><span>Caricamento allegato…</span></div>':"";
       const body=m.body?'<div class="bubble-body">'+esc(m.body)+'</div>':"";
-      return '<div class="bubble '+(m.sender_id===me?"mine":"")+'" data-message-id="'+esc(m.id)+'">'+quote+body+attachment+'<small>'+esc(senderName)+' · '+new Date(m.created_at).toLocaleString("it-IT")+'</small><div class="reaction-row">'+reactionsHtml+'</div><div class="message-actions"><button type="button" class="message-action" data-action="reply" data-id="'+esc(m.id)+'">Rispondi</button><button type="button" class="message-action" data-action="pin" data-id="'+esc(m.id)+'">'+pinLabel+'</button></div></div>';
+      return '<div class="bubble '+(m.sender_id===me?"mine":"")+'" data-message-id="'+esc(m.id)+'">'+quote+body+attachment+'<small>'+esc(senderName)+' · '+new Date(m.created_at).toLocaleString("it-IT")+'</small><div class="reaction-row">'+reactionsHtml+'</div><div class="message-actions"><button type="button" class="message-action" data-action="reply" data-id="'+esc(m.id)+'">Rispondi</button><button type="button" class="message-action" data-action="pin" data-id="'+esc(m.id)+'">'+pinLabel+'</button><button type="button" class="message-action" data-action="save" data-id="'+esc(m.id)+'">'+saveLabel+'</button></div></div>';
     }).join("");
     filterVisibleMessages();
     for(const m of data||[]){
@@ -392,6 +397,19 @@
       button.disabled=false;
       if(result.error){alert("Reazione non salvata: "+result.error.message);return;}
       await loadMessages();
+    }));
+    el.querySelectorAll("[data-action='save']").forEach(button=>button.addEventListener("click",async()=>{
+      button.disabled=true;
+      const messageId=button.dataset.id;
+      const exists=savedMessageIds.has(messageId);
+      const result=exists
+        ?await sb.from("saved_messages").delete().eq("user_id",me).eq("message_id",messageId)
+        :await sb.from("saved_messages").insert({user_id:me,message_id:messageId,conversation_id:activeConversation.id});
+      button.disabled=false;
+      if(result.error){alert("Modifica dei salvati non riuscita: "+result.error.message);return;}
+      if(exists)savedMessageIds.delete(messageId);else savedMessageIds.add(messageId);
+      button.textContent=exists?"Salva":"Rimuovi dai salvati";
+      filterVisibleMessages();
     }));
     el.querySelectorAll("[data-action='pin']").forEach(button=>button.addEventListener("click",async()=>{
       const messageId=button.dataset.id;
@@ -599,13 +617,16 @@
 
   $("messageSearch")?.addEventListener("input",()=>filterVisibleMessages());
   $("mediaOnlyToggle")?.addEventListener("change",()=>filterVisibleMessages());
+  $("savedOnlyToggle")?.addEventListener("change",()=>filterVisibleMessages());
   function filterVisibleMessages(){
     const query=($("messageSearch")?.value||"").trim().toLocaleLowerCase("it");
     const mediaOnly=!!$("mediaOnlyToggle")?.checked;
+    const savedOnly=!!$("savedOnlyToggle")?.checked;
     document.querySelectorAll("#messageList .bubble").forEach(bubble=>{
       const text=bubble.textContent.toLocaleLowerCase("it");
       const hasMedia=!!bubble.querySelector(".message-attachment");
-      bubble.classList.toggle("hidden",!!query&&!text.includes(query)||mediaOnly&&!hasMedia);
+      const saved=bubble.dataset.messageId&&savedMessageIds.has(bubble.dataset.messageId);
+      bubble.classList.toggle("hidden",!!query&&!text.includes(query)||mediaOnly&&!hasMedia||savedOnly&&!saved);
     });
   }
 
