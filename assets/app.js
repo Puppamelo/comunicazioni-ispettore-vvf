@@ -250,6 +250,103 @@
     if(error)console.warn("Aggiornamento lettura chat non riuscito:",error.message);
   }
 
+  async function loadGroupManagement(){
+    const panel=$("groupManagement");
+    const controls=$("groupAdminControls");
+    if(!panel||!controls||!activeConversation)return;
+    const isGroup=activeConversation.kind==="group";
+    panel.classList.toggle("hidden",!isGroup);
+    if(!isGroup)return;
+    const status=$("groupManageStatus");
+    const {data:conversation,error:conversationError}=await sb.from("conversations")
+      .select("id,created_by,only_admins_can_send").eq("id",activeConversation.id).single();
+    if(conversationError){say("groupManageStatus","Impossibile caricare i permessi: "+conversationError.message);return;}
+    const me=(await sb.auth.getUser()).data.user.id;
+    const {data:members,error:membersError}=await sb.from("conversation_members")
+      .select("user_id,member_role,profiles(nome,cognome,display_name,role)")
+      .eq("conversation_id",activeConversation.id).order("joined_at");
+    if(membersError){say("groupManageStatus","Impossibile caricare i partecipanti: "+membersError.message);return;}
+    const mine=(members||[]).find(x=>x.user_id===me);
+    const canManage=conversation.created_by===me||mine?.member_role==="admin"||isManager(profile?.role);
+    controls.classList.toggle("hidden",!canManage);
+    const list=$("groupMemberList");
+    list.innerHTML="";
+    (members||[]).forEach(member=>{
+      const person=member.profiles||{};
+      const name=[person.nome,person.cognome].filter(Boolean).join(" ")||person.display_name||"Utente";
+      const row=document.createElement("div");row.className="group-member-row";
+      const label=document.createElement("span");
+      label.textContent=name+(member.member_role==="admin"?" · Amministratore":"")+(member.user_id===me?" · Tu":"");
+      row.append(label);
+      if(canManage&&member.user_id!==conversation.created_by){
+        const roleButton=document.createElement("button");
+        roleButton.type="button";roleButton.className="message-action";
+        roleButton.textContent=member.member_role==="admin"?"Rimuovi admin":"Nomina admin";
+        roleButton.addEventListener("click",async()=>{
+          roleButton.disabled=true;
+          const {error}=await sb.rpc("manage_group_member",{p_conversation_id:activeConversation.id,p_action:"role",p_target_user_id:member.user_id,p_member_role:member.member_role==="admin"?"member":"admin"});
+          roleButton.disabled=false;
+          if(error){say("groupManageStatus","Modifica ruolo non riuscita: "+error.message);return;}
+          say("groupManageStatus","Ruolo aggiornato.");
+          await loadGroupManagement();
+        });
+        row.append(roleButton);
+        const remove=document.createElement("button");
+        remove.type="button";remove.className="message-action danger";remove.textContent="Rimuovi";
+        remove.addEventListener("click",async()=>{
+          if(!confirm("Rimuovere "+name+" dal gruppo? La cronologia resta disponibile agli altri partecipanti."))return;
+          remove.disabled=true;
+          const {error}=await sb.rpc("manage_group_member",{p_conversation_id:activeConversation.id,p_action:"remove",p_target_user_id:member.user_id,p_member_role:"member"});
+          remove.disabled=false;
+          if(error){say("groupManageStatus","Rimozione non riuscita: "+error.message);return;}
+          say("groupManageStatus","Partecipante rimosso.");
+          await loadGroupManagement();
+        });
+        row.append(remove);
+      }
+      list.append(row);
+    });
+    if(!list.children.length)list.textContent="Nessun partecipante.";
+    const addSelect=$("groupAddPerson");
+    if(canManage){
+      const existing=new Set((members||[]).map(x=>x.user_id));
+      const {data:people,error:peopleError}=await sb.from("profiles")
+        .select("id,nome,cognome,display_name")
+        .eq("is_active",true).is("account_deleted_at",null).order("cognome");
+      addSelect.innerHTML="";
+      if(peopleError){say("groupManageStatus","Elenco personale non disponibile: "+peopleError.message);}
+      else{
+        (people||[]).filter(x=>!existing.has(x.id)).forEach(person=>{
+          const option=document.createElement("option");option.value=person.id;
+          option.textContent=[person.nome,person.cognome].filter(Boolean).join(" ")||person.display_name||"Utente";
+          addSelect.append(option);
+        });
+      }
+      if(!addSelect.options.length)addSelect.innerHTML='<option value="">Nessun altro utente disponibile</option>';
+    }
+    const adminsOnly=$("groupAdminsOnly");
+    adminsOnly.checked=!!conversation.only_admins_can_send;
+    adminsOnly.onchange=async()=>{
+      adminsOnly.disabled=true;
+      const {error}=await sb.rpc("set_group_posting_mode",{p_conversation_id:activeConversation.id,p_admins_only:adminsOnly.checked});
+      adminsOnly.disabled=false;
+      if(error){adminsOnly.checked=!adminsOnly.checked;say("groupManageStatus","Permessi non aggiornati: "+error.message);return;}
+      say("groupManageStatus","Permessi di scrittura aggiornati.");
+    };
+    adminsOnly.disabled=!canManage;
+    $("groupAddButton").onclick=async()=>{
+      const targetId=addSelect.value;
+      if(!targetId){say("groupManageStatus","Seleziona un partecipante.");return;}
+      $("groupAddButton").disabled=true;
+      const {error}=await sb.rpc("manage_group_member",{p_conversation_id:activeConversation.id,p_action:"add",p_target_user_id:targetId,p_member_role:"member"});
+      $("groupAddButton").disabled=false;
+      if(error){say("groupManageStatus","Aggiunta non riuscita: "+error.message);return;}
+      say("groupManageStatus","Partecipante aggiunto.");
+      await loadGroupManagement();
+      await loadConversations();
+    };
+  }
+
   async function openChat(c){
     activeConversation=c;
     $("sendMessage").classList.toggle("hidden",!!c.archived_at);
@@ -257,6 +354,7 @@
     $("messengerLayout")?.classList.toggle("mobile-chat-open",window.matchMedia("(max-width: 760px)").matches);
     $("chatTitle").textContent=c.title||"Conversazione";
     if($("chatSubtitle"))$("chatSubtitle").textContent=c.description||"Messaggistica riservata VVF";
+    await loadGroupManagement();
     await markConversationRead(c);
     await loadPinnedMessage();
     await loadMessages();
