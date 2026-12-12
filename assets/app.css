@@ -84,3 +84,21 @@ main{max-width:1240px}
 .pinned-message{display:flex;align-items:center;gap:10px;text-align:left;padding:9px 16px;border:0;border-bottom:1px solid #dce5eb;background:#fff;color:#29475e;cursor:pointer}
 .pinned-message span{font-size:11px;font-weight:700;white-space:nowrap}
 .pinned-message strong{font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+
+/* Reazioni, allegati e vocali */
+.reaction-row{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.reaction-chip{border:1px solid #d5e0e7;background:#ffffffb8;border-radius:14px;padding:3px 7px;font-size:12px;line-height:1.4;cursor:pointer}
+.reaction-chip.mine{background:#dcecf8;border-color:#76a4c5}
+.bubble.mine .reaction-chip.mine{background:#b9e2b2;border-color:#7bb674}
+.message-attachment{margin-top:8px;max-width:min(100%,360px)}
+.chat-image{display:block;max-width:100%;max-height:320px;object-fit:contain;border-radius:9px}
+.message-attachment audio{width:min(100%,300px);height:38px}
+.chat-file-link{display:inline-flex;align-items:center;gap:7px;padding:10px 12px;border-radius:9px;background:#fff;color:#1d527c;text-decoration:none;font-size:13px;font-weight:650;overflow-wrap:anywhere}
+.send-row{gap:8px}
+.composer-tool{flex:0 0 42px;width:42px;height:42px;border:0;border-radius:50%;background:#e8f0f6;color:#1d527c;font-size:22px;cursor:pointer;display:grid;place-items:center}
+.composer-tool.recording{background:#b42318;color:#fff;animation:recordPulse 1s infinite}
+@keyframes recordPulse{50%{opacity:.55}}
+.attachment-preview{padding:8px 14px;background:#e8f0f6;color:#34546c;font-size:12px;border-top:1px solid #d9e3ea;overflow-wrap:anywhere}
+.chat-send-status{min-height:16px;margin:0;padding:0 16px 5px;background:#fff;font-size:11px;color:#667789}
+@media(max-width:760px){.composer-tool{width:38px;height:38px;flex-basis:38px;font-size:20px}.send-row{gap:5px}}
