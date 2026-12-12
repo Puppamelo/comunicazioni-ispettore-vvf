@@ -165,3 +165,10 @@ html[data-theme="dark"] .muted,html[data-theme="dark"] p,html[data-theme="dark"]
 .forward-box{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:8px;border:1px solid var(--border,#ddd);border-radius:10px;background:var(--panel,#fff)}
 .forward-box select{min-width:150px;max-width:100%;flex:1}
 #inspectorCandidatePanel{margin-bottom:1rem}
+
+
+.device-session-list{display:grid;gap:8px;margin-top:10px}
+.device-session-row{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;padding:9px 10px;border:1px solid var(--border,#ddd);border-radius:10px}
+.device-session-info{display:grid;gap:4px;min-width:0;flex:1}
+.device-session-info strong{overflow-wrap:anywhere;font-size:.88rem}
+.device-session-info small{opacity:.7;overflow-wrap:anywhere}
