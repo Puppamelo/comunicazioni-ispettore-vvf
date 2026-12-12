@@ -711,7 +711,7 @@
         }
         const payload={conversation_id:target.id,body:message.body||"",sender_id:me,is_forwarded:true};
         if(attachmentPath){payload.attachment_path=attachmentPath;payload.attachment_name=message.attachment_name;payload.attachment_mime=message.attachment_mime;payload.attachment_size=message.attachment_size;}
-        const {data:insertedMessage,error:insertError}=await sb.from("messages").insert(payload).select("id").single();
+        const {data:forwardedMessage,error:insertError}=await sb.from("messages").insert(payload).select("id").single();
         if(insertError){
           if(attachmentPath)await sb.storage.from("chat-allegati").remove([attachmentPath]);
           send.disabled=false;send.textContent="Conferma inoltro";say("chatSendStatus","Inoltro non riuscito: "+insertError.message);return;
@@ -901,7 +901,7 @@
       const payload={conversation_id:activeConversation.id,body:index===0?body:"",sender_id:userId,
         attachment_path:attachmentPath,attachment_name:file.name,attachment_mime:mime,attachment_size:file.size};
       if(selectedReply)payload.reply_to_id=selectedReply.id;
-      const {error:insertError}=await sb.from("messages").insert(payload);
+      const {data:insertedMessage,error:insertError}=await sb.from("messages").insert(payload).select("id").single();
       if(insertError){
         await sb.storage.from("chat-allegati").remove([attachmentPath]);
         submit.disabled=false;
@@ -1198,8 +1198,8 @@
       body:$("officialBody").value.trim()
     }).select("id").single();
 
-    if(error){alert(error.message);r
-    if(notice?.id)sb.functions.invoke("push-send",{body:{official_notice_id:notice.id}}).catch(error=>console.warn("Push comunicazione non inviata:",error));eturn;}
+    if(error){alert(error.message);return;}
+    if(notice?.id)sb.functions.invoke("push-send",{body:{official_notice_id:notice.id}}).catch(error=>console.warn("Push comunicazione non inviata:",error));
 
     $("officialTitle").value="";
     $("officialBody").value="";
