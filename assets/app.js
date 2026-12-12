@@ -50,8 +50,13 @@
     $("adminTab").classList.toggle("hidden",!isManager(profile.role));
     $("newChatTools")?.classList.toggle("hidden",!isManager(profile.role));
     $("transferInspectorPanel")?.classList.toggle("hidden",profile.role!=="ispettore");
-    await Promise.all([loadConversations(),loadOfficial(),loadFiles()]);
-    if(isManager(profile.role)) await loadPrivateCorpi();
+    const startupTasks=[loadConversations(),loadOfficial(),loadFiles()];
+    if(isManager(profile.role)){
+      startupTasks.push(loadPrivateCorpi());
+      startupTasks.push(loadAdminPanel());
+    }
+    // Un errore in una sezione non deve bloccare il caricamento delle altre.
+    await Promise.allSettled(startupTasks);
     if ($("myProfileForm")) { $("myProfileNome").value=profile.nome||""; $("myProfileCognome").value=profile.cognome||""; $("myProfileCellulare").value=profile.cellulare||""; $("myProfileEmail").value=profile.email||""; }
     if(isManager(profile.role)) await loadAdminPanel();
   }
@@ -467,7 +472,7 @@
 
 
   async function loadAdminPanel(){
-    await Promise.all([loadPersonnel(),loadCorpi(),loadReceipts(),loadAdminStats()]);
+    await Promise.allSettled([loadPersonnel(),loadCorpi(),loadReceipts(),loadAdminStats()]);
   }
 
   async function loadAdminStats(){
@@ -565,12 +570,17 @@
 
   async function loadPersonnel(){
     const el=$("personnelList");
+    if(!el)return;
+    el.innerHTML='<p class="muted">Caricamento del personale…</p>';
+    try {
     const {data,error}=await sb.from("profiles")
       .select("id,display_name,nome,cognome,email,cellulare,is_active,role,account_deleted_at")
       .order("cognome");
     if(error){el.textContent=error.message;return;}
     el.innerHTML="";
-    const currentUserId=(await sb.auth.getUser()).data.user.id;
+    const {data:userData,error:userError}=await sb.auth.getUser();
+    if(userError||!userData?.user?.id) throw new Error("Sessione non disponibile. Esci e accedi di nuovo.");
+    const currentUserId=userData.user.id;
     const [maps,corpi]=await Promise.all([sb.from("profile_corpi").select("profile_id,corpo_id"),sb.from("corpi").select("id,nome")]);
     const corpoNames=new Map((corpi.data||[]).map(c=>[c.id,c.nome]));
     const assigned=new Map((maps.data||[]).map(m=>[m.profile_id,corpoNames.get(m.corpo_id)||""]));
@@ -664,6 +674,10 @@
       el.append(row);
     });
     if(!el.children.length)el.innerHTML='<p class="muted">Nessun utente registrato.</p>';
+    } catch(err) {
+      console.error("Errore nel caricamento del personale:",err);
+      el.textContent="Errore nel caricamento del personale: "+(err?.message||String(err));
+    }
   }
 
   // Il vecchio trasferimento basato sulla promozione di un Vice è stato rimosso.
