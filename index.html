@@ -64,6 +64,16 @@
               <div class="chat-avatar" aria-hidden="true">💬</div>
               <div class="chat-heading"><strong id="chatTitle">Seleziona una conversazione</strong><small id="chatSubtitle">Messaggistica riservata VVF</small><small id="chatPresence">Stato presenza in attesa</small><small id="typingIndicator" class="typing-indicator" aria-live="polite"></small></div>
             </div>
+            <details id="groupManagement" class="group-management hidden">
+              <summary>Partecipanti e permessi del gruppo</summary>
+              <div id="groupMemberList" class="group-member-list"><p class="muted">Caricamento partecipanti…</p></div>
+              <div id="groupAdminControls" class="group-admin-controls hidden">
+                <label for="groupAddPerson">Aggiungi partecipante</label>
+                <div class="inline-form"><select id="groupAddPerson"></select><button type="button" id="groupAddButton" class="secondary">Aggiungi</button></div>
+                <label class="group-posting-setting"><input type="checkbox" id="groupAdminsOnly"> Solo gli amministratori possono inviare messaggi</label>
+              </div>
+              <p id="groupManageStatus" class="status" role="status"></p>
+            </details>
             <button type="button" id="pinnedMessage" class="pinned-message hidden"><span>📌 Messaggio fissato</span><strong id="pinnedMessageText"></strong></button>
             <div class="chat-search-tools"><input id="messageSearch" type="search" placeholder="Cerca in questa chat…" aria-label="Cerca messaggi, persone e date"><label><input id="mediaOnlyToggle" type="checkbox"> Solo allegati</label><label><input id="savedOnlyToggle" type="checkbox"> Salvati</label></div><div id="messageList" class="message-list"><div class="chat-empty"><span>💬</span><strong>Le tue conversazioni</strong><p>Seleziona una chat per visualizzare i messaggi.</p></div></div>
             <div id="replyPreview" class="reply-preview hidden"><div><small>Risposta a</small><strong id="replyPreviewText"></strong></div><button type="button" id="clearReply" aria-label="Annulla risposta">×</button></div>
