@@ -7,7 +7,7 @@
   <meta name="description" content="Comunicazioni riservate dell'Ispettore VVF">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./assets/app.css?v=14">
+  <link rel="stylesheet" href="./assets/app.css?v=15">
   <title>Comunicazioni Ispettore VVF</title>
 </head>
 <body>
@@ -38,12 +38,30 @@
         <button class="tab hidden" id="adminTab" data-tab="admin">Pannello Ispettore / Vice Ispettore</button>
       </nav>
       <section id="messagesPane" class="panel pane">
-        <div class="section-head"><div><h2>Conversazioni</h2><p>Chat private per Corpo e gruppo generale.</p></div></div><div id="newChatTools" class="new-chat-tools"><label for="privateCorpoSelect">Apri chat privata con il Comandante del Corpo</label><div class="inline-form"><select id="privateCorpoSelect" class="corpo-select"><option value="">Caricamento Corpi…</option></select><button id="startPrivateChat" class="primary">Apri chat privata</button></div><button id="createAllGroup" class="secondary">Crea gruppo generale con tutti</button><p id="newChatStatus" class="status" role="status"></p></div>
-        <div id="conversationList" class="list"><p class="muted">Caricamento conversazioni…</p></div>
-        <div id="chatPanel" class="chat hidden">
-          <div class="chat-head"><button id="backChats" class="text-button">← Conversazioni</button><strong id="chatTitle"></strong></div>
-          <div id="messageList" class="message-list"></div>
-          <form id="sendMessage" class="send-row"><input id="messageText" maxlength="4000" placeholder="Scrivi un messaggio…" required><button class="primary">Invia</button></form>
+        <div class="messenger-layout" id="messengerLayout">
+          <aside class="messenger-sidebar" aria-label="Elenco conversazioni">
+            <div class="messenger-sidebar-head">
+              <div><p class="eyebrow">MESSAGGI</p><h2>Conversazioni</h2><p>Le tue chat private e di gruppo.</p></div>
+            </div>
+            <div id="newChatTools" class="new-chat-tools">
+              <label for="privateCorpoSelect">Apri chat privata con il Comandante del Corpo</label>
+              <div class="inline-form"><select id="privateCorpoSelect" class="corpo-select"><option value="">Caricamento Corpi…</option></select><button id="startPrivateChat" class="primary">Apri chat privata</button></div>
+              <button id="createAllGroup" class="secondary">Crea gruppo generale con tutti</button>
+              <p id="newChatStatus" class="status" role="status"></p>
+            </div>
+            <label class="conversation-search-label" for="conversationSearch">Cerca conversazioni</label>
+            <input id="conversationSearch" class="conversation-search" type="search" placeholder="Nome o gruppo…">
+            <div id="conversationList" class="list"><p class="muted">Caricamento conversazioni…</p></div>
+          </aside>
+          <section id="chatPanel" class="chat hidden" aria-label="Conversazione">
+            <div class="chat-head">
+              <button id="backChats" class="text-button mobile-back">← Conversazioni</button>
+              <div class="chat-avatar" aria-hidden="true">💬</div>
+              <div class="chat-heading"><strong id="chatTitle">Seleziona una conversazione</strong><small>Messaggistica riservata VVF</small></div>
+            </div>
+            <div id="messageList" class="message-list"><div class="chat-empty"><span>💬</span><strong>Le tue conversazioni</strong><p>Seleziona una chat per visualizzare i messaggi.</p></div></div>
+            <form id="sendMessage" class="send-row"><input id="messageText" maxlength="4000" placeholder="Scrivi un messaggio…" required><button class="primary">Invia</button></form>
+          </section>
         </div>
       </section>
       <section id="officialPane" class="panel pane hidden">
@@ -90,6 +108,6 @@
   <footer>Accesso riservato · Comunicazioni Ispettore VVF</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/app.js?v=26"></script>
+  <script src="./assets/app.js?v=27"></script>
 </body>
 </html>
