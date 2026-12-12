@@ -704,6 +704,20 @@
         clearTimeout(window.__chatTypingTimer);
         window.__chatTypingTimer=setTimeout(()=>{if(typingLabel)typingLabel.textContent="";},2400);
       })
+      .on("broadcast",{event:"voice_recording"},({payload})=>{
+        if(!payload||payload.user_id===myUserId)return;
+        const indicator=$("voiceRecordingIndicator");
+        if(!indicator)return;
+        if(payload.recording){
+          indicator.textContent=(payload.name||"Un partecipante")+" sta registrando un vocale…";
+          indicator.classList.remove("hidden");
+          clearTimeout(window.__chatVoiceTimer);
+          window.__chatVoiceTimer=setTimeout(()=>indicator.classList.add("hidden"),60000);
+        }else{
+          indicator.classList.add("hidden");
+          clearTimeout(window.__chatVoiceTimer);
+        }
+      })
       .subscribe(async status=>{
         if(status==="SUBSCRIBED"){
           await channel.track({user_id:myUserId,name:profile.nome||profile.display_name||"Utente",online_at:new Date().toISOString()});
@@ -910,7 +924,19 @@
   let activeRecorder=null;
   let recorderStream=null;
   let discardRecording=false;
+  let voiceRecordingTimer=null;
+  let voiceRecordingStartedAt=0;
   let attachmentPreviewUrls=[];
+  const broadcastVoiceRecording=recording=>{
+    if(!channel||!activeConversation)return;
+    channel.send({type:"broadcast",event:"voice_recording",payload:{
+      user_id:profile?.id,name:profile?.nome||profile?.display_name||"Un partecipante",recording
+    }});
+  };
+  const formatRecordingTime=seconds=>{
+    const value=Math.max(0,Math.floor(seconds));
+    return String(Math.floor(value/60)).padStart(2,"0")+":"+String(value%60).padStart(2,"0");
+  };
   const attachmentInput=$("fileAttachment");
   const clearAttachmentPreview=()=>{
     attachmentPreviewUrls.forEach(url=>URL.revokeObjectURL(url));
@@ -1001,15 +1027,25 @@
           say("chatSendStatus","Registrazione annullata.");
         }
         discardRecording=false;
+        broadcastVoiceRecording(false);
+        if(voiceRecordingTimer){clearInterval(voiceRecordingTimer);voiceRecordingTimer=null;}
         recorderStream?.getTracks().forEach(track=>track.stop());
         recorderStream=null;activeRecorder=null;
         $("cancelVoice").classList.add("hidden");
         $("recordVoice").textContent="🎙";$("recordVoice").classList.remove("recording");
+        if(!discardRecording)say("chatSendStatus","Vocale pronto. Puoi ascoltarlo prima di inviarlo.");
       };
       activeRecorder.start();
+      voiceRecordingStartedAt=Date.now();
+      broadcastVoiceRecording(true);
+      if(voiceRecordingTimer)clearInterval(voiceRecordingTimer);
+      voiceRecordingTimer=setInterval(()=>{
+        const elapsed=(Date.now()-voiceRecordingStartedAt)/1000;
+        say("chatSendStatus","Registrazione vocale · "+formatRecordingTime(elapsed)+" · Premi ■ per terminare oppure × per annullare.");
+      },500);
       button.textContent="■";button.classList.add("recording");
       $("cancelVoice").classList.remove("hidden");
-      say("chatSendStatus","Registrazione in corso. Premi ■ per terminare oppure × per annullare.");
+      say("chatSendStatus","Registrazione vocale · 00:00 · Premi ■ per terminare oppure × per annullare.");
     }catch(err){say("chatSendStatus","Microfono non disponibile o permesso negato: "+(err?.message||"errore"));}
   });
   $("cancelVoice")?.addEventListener("click",()=>{
