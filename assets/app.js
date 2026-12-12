@@ -93,6 +93,74 @@
     };
   }
 
+  let pushEnabled=false;
+  const base64UrlToBytes=value=>{
+    const padding="=".repeat((4-value.length%4)%4);
+    const base64=(value+padding).replace(/-/g,"+").replace(/_/g,"/");
+    return Uint8Array.from(atob(base64),char=>char.charCodeAt(0));
+  };
+  async function loadPushPreferences(){
+    const {data,error}=await sb.from("profiles").select("push_enabled,push_preview").eq("id",profile.id).single();
+    if(error){say("pushStatus","Impostazioni notifiche non disponibili: "+error.message);return;}
+    pushEnabled=!!data.push_enabled;
+    $("pushPreviewToggle").checked=!!data.push_preview;
+    $("enablePush").classList.toggle("hidden",pushEnabled);
+    $("disablePush").classList.toggle("hidden",!pushEnabled);
+    $("pushPreviewToggle").disabled=!pushEnabled;
+    say("pushStatus",pushEnabled?"Notifiche push attive su questo account.":"Notifiche push disattivate.");
+  }
+  $("enablePush")?.addEventListener("click",async()=>{
+    const button=$("enablePush");
+    if(!("Notification" in window)||!("PushManager" in window)||!("serviceWorker" in navigator)){
+      say("pushStatus","Questo browser non supporta le notifiche push.");return;
+    }
+    button.disabled=true;say("pushStatus","Attivazione notifiche…");
+    try{
+      let permission=Notification.permission;
+      if(permission==="default")permission=await Notification.requestPermission();
+      if(permission!=="granted")throw new Error("Permesso notifiche non concesso. Abilitalo dalle impostazioni del browser.");
+      const registration=await navigator.serviceWorker.ready;
+      const {data:keyData,error:keyError}=await sb.functions.invoke("push-public-key",{body:{}});
+      if(keyError||!keyData?.publicKey)throw new Error(keyData?.error||keyError?.message||"Chiave pubblica non disponibile");
+      let subscription=await registration.pushManager.getSubscription();
+      if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64UrlToBytes(keyData.publicKey)});
+      const sub=subscription.toJSON();
+      if(!sub.keys?.p256dh||!sub.keys?.auth)throw new Error("Il browser non ha restituito le chiavi del dispositivo.");
+      const {error:saveError}=await sb.from("push_subscriptions").upsert({
+        user_id:profile.id,endpoint:subscription.endpoint,p256dh:sub.keys.p256dh,auth:sub.keys.auth
+      },{onConflict:"user_id,endpoint"});
+      if(saveError)throw saveError;
+      const {error:prefError}=await sb.rpc("update_my_push_preferences",{p_enabled:true,p_preview:$("pushPreviewToggle").checked});
+      if(prefError)throw prefError;
+      await loadPushPreferences();
+      say("pushStatus","Notifiche push attivate su questo dispositivo.");
+    }catch(error){say("pushStatus","Attivazione non riuscita: "+(error?.message||String(error)));}
+    finally{button.disabled=false;}
+  });
+  $("disablePush")?.addEventListener("click",async()=>{
+    const button=$("disablePush");button.disabled=true;
+    try{
+      const registration=await navigator.serviceWorker.ready;
+      const subscription=await registration.pushManager.getSubscription();
+      if(subscription){
+        const endpoint=subscription.endpoint;
+        await subscription.unsubscribe();
+        const {error}=await sb.from("push_subscriptions").delete().eq("user_id",profile.id).eq("endpoint",endpoint);
+        if(error)throw error;
+      }
+      const {error:prefError}=await sb.rpc("update_my_push_preferences",{p_enabled:false,p_preview:false});
+      if(prefError)throw prefError;
+      await loadPushPreferences();
+    }catch(error){say("pushStatus","Disattivazione non riuscita: "+(error?.message||String(error)));}
+    finally{button.disabled=false;}
+  });
+  $("pushPreviewToggle")?.addEventListener("change",async()=>{
+    if(!pushEnabled)return;
+    const {error}=await sb.rpc("update_my_push_preferences",{p_enabled:true,p_preview:$("pushPreviewToggle").checked});
+    if(error){say("pushStatus","Preferenza non salvata: "+error.message);return;}
+    say("pushStatus","Preferenza anteprima aggiornata.");
+  });
+
   async function enter() {
     const {data:{user}} = await sb.auth.getUser();
     if (!user) return;
@@ -153,6 +221,18 @@
     if ($("myProfileForm")) { $("myProfileNome").value=profile.nome||""; $("myProfileCognome").value=profile.cognome||""; $("myProfileCellulare").value=profile.cellulare||""; $("myProfileEmail").value=profile.email||""; }
     if(isManager(profile.role)) await loadAdminPanel();
     if(profile.role==="ispettore") await loadInspectorTransferPanel();
+    const notificationUrl=new URLSearchParams(location.search);
+    const requestedConversation=notificationUrl.get("conversation");
+    if(requestedConversation){
+      const {data:membership}=await sb.from("conversation_members")
+        .select("conversations(id,title,kind,description,updated_at,archived_at)")
+        .eq("user_id",user.id).eq("conversation_id",requestedConversation).maybeSingle();
+      if(membership?.conversations)await openChat(membership.conversations);
+      history.replaceState(null,"",location.pathname);
+    }else if(notificationUrl.get("tab")==="official"){
+      document.querySelector('.tab[data-tab="official"]')?.click();
+      history.replaceState(null,"",location.pathname);
+    }
   }
 
   $("loginForm").addEventListener("submit",async e=>{
@@ -631,11 +711,12 @@
         }
         const payload={conversation_id:target.id,body:message.body||"",sender_id:me,is_forwarded:true};
         if(attachmentPath){payload.attachment_path=attachmentPath;payload.attachment_name=message.attachment_name;payload.attachment_mime=message.attachment_mime;payload.attachment_size=message.attachment_size;}
-        const {error:insertError}=await sb.from("messages").insert(payload);
+        const {data:insertedMessage,error:insertError}=await sb.from("messages").insert(payload).select("id").single();
         if(insertError){
           if(attachmentPath)await sb.storage.from("chat-allegati").remove([attachmentPath]);
           send.disabled=false;send.textContent="Conferma inoltro";say("chatSendStatus","Inoltro non riuscito: "+insertError.message);return;
         }
+        if(forwardedMessage?.id)sb.functions.invoke("push-send",{body:{message_id:forwardedMessage.id}}).catch(error=>console.warn("Push non inviata:",error));
         box.remove();say("chatSendStatus","Messaggio inoltrato.");await loadConversations();
       };
     }));
@@ -827,13 +908,15 @@
         say("chatSendStatus","Invio interrotto dopo "+sent+" di "+files.length+" allegati: "+insertError.message);
         return;
       }
+      if(insertedMessage?.id)sb.functions.invoke("push-send",{body:{message_id:insertedMessage.id}}).catch(error=>console.warn("Push non inviata:",error));
       sent++;
     }
     if(!files.length){
       const payload={conversation_id:activeConversation.id,body,sender_id:userId};
       if(selectedReply)payload.reply_to_id=selectedReply.id;
-      const {error}=await sb.from("messages").insert(payload);
+      const {data:insertedMessage,error}=await sb.from("messages").insert(payload).select("id").single();
       if(error){submit.disabled=false;say("chatSendStatus","Invio non riuscito: "+error.message);return;}
+      if(insertedMessage?.id)sb.functions.invoke("push-send",{body:{message_id:insertedMessage.id}}).catch(error=>console.warn("Push non inviata:",error));
     }
     $("messageText").value="";
     selectedAttachments=[];attachmentInput.value="";
@@ -1110,12 +1193,13 @@
   $("officialForm").addEventListener("submit",async e=>{
     e.preventDefault();
 
-    const {error}=await sb.from("official_notices").insert({
+    const {data:notice,error}=await sb.from("official_notices").insert({
       title:$("officialTitle").value.trim(),
       body:$("officialBody").value.trim()
-    });
+    }).select("id").single();
 
-    if(error){alert(error.message);return;}
+    if(error){alert(error.message);r
+    if(notice?.id)sb.functions.invoke("push-send",{body:{official_notice_id:notice.id}}).catch(error=>console.warn("Push comunicazione non inviata:",error));eturn;}
 
     $("officialTitle").value="";
     $("officialBody").value="";
