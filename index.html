@@ -46,7 +46,7 @@
             <div id="newChatTools" class="new-chat-tools">
               <label for="privateCorpoSelect">Apri chat privata con il Comandante del Corpo</label>
               <div class="inline-form"><select id="privateCorpoSelect" class="corpo-select"><option value="">Caricamento Corpi…</option></select><button id="startPrivateChat" class="primary">Apri chat privata</button></div>
-              <button id="createAllGroup" class="secondary">Crea gruppo generale con tutti</button>
+              <button id="createAllGroup" class="secondary">Crea gruppo generale con tutti</button><details class="custom-group-tools"><summary>Nuovo gruppo</summary><form id="createGroupForm" class="group-create-form"><label for="groupName">Nome del gruppo</label><input id="groupName" maxlength="80" required placeholder="Nome gruppo"><label for="groupDescription">Descrizione</label><textarea id="groupDescription" maxlength="500" rows="2" placeholder="Descrizione del gruppo"></textarea><label for="groupPeopleSelect">Partecipanti</label><select id="groupPeopleSelect" multiple size="5" aria-label="Seleziona partecipanti"></select><button class="primary" type="submit">Crea gruppo</button></form></details>
               <p id="newChatStatus" class="status" role="status"></p>
             </div>
             <label class="conversation-search-label" for="conversationSearch">Cerca conversazioni</label>
