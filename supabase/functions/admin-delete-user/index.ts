@@ -38,8 +38,16 @@ Deno.serve(async (req: Request) => {
     .select("id,role,is_active,account_deleted_at,nome,cognome,display_name")
     .eq("id", targetId).single();
   if (targetError || !target) return json({ error: "Personale non trovato." }, 404);
-  if (target.role !== "comandante")
-    return json({ error: "Da questo pannello è possibile eliminare soltanto account Comandante." }, 403);
+  let allowedTarget = target.role === "comandante";
+  if (target.role === "ispettore") {
+    const { data: completedTransfer, error: transferError } = await admin.from("inspector_transfers")
+      .select("id").eq("outgoing_user_id", targetId).eq("incoming_user_id", user.id)
+      .eq("status", "completed").maybeSingle();
+    if (transferError) return json({ error: "Impossibile verificare il trasferimento completato: " + transferError.message }, 500);
+    allowedTarget = !!completedTransfer;
+  }
+  if (!allowedTarget)
+    return json({ error: "Puoi eliminare un Comandante oppure il precedente Ispettore solo dopo il completamento del trasferimento." }, 403);
   if (target.account_deleted_at) return json({ error: "Account già eliminato." }, 409);
 
   const senderSnapshot = [target.nome, target.cognome].filter(Boolean).join(" ") ||
@@ -55,15 +63,6 @@ Deno.serve(async (req: Request) => {
   const { data: memberships, error: membershipReadError } = await admin.from("conversation_members")
     .select("conversation_id,conversations(kind)").eq("user_id", targetId);
   if (membershipReadError) return json({ error: "Impossibile leggere le conversazioni: " + membershipReadError.message }, 500);
-
-  const directIds = (memberships || [])
-    .filter((m: any) => m.conversations?.kind === "direct")
-    .map((m: any) => m.conversation_id);
-  if (directIds.length) {
-    const { error } = await admin.from("conversations")
-      .update({ archived_at: now, archived_for: targetId }).in("id", directIds);
-    if (error) return json({ error: "Impossibile archiviare le chat private: " + error.message }, 500);
-  }
 
   const { error: memberError } = await admin.from("conversation_members").delete().eq("user_id", targetId);
   if (memberError) return json({ error: "Impossibile revocare l'accesso alle chat: " + memberError.message }, 500);
