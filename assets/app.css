@@ -71,3 +71,16 @@ main{max-width:1240px}
 #conversationList .list-item>.text-button{flex:1 1 100%;width:100%}
 #conversationList .list-item .chat-category{margin-left:auto}
 @media(max-width:760px){.chat-category{max-width:125px;font-size:12px;padding:8px}.unread-badge{margin-left:auto}}
+
+/* Risposte e messaggi fissati */
+.message-actions{display:flex;gap:12px;margin-top:8px;justify-content:flex-end}
+.message-action{border:0;background:transparent;color:#42647c;font:inherit;font-size:11px;padding:3px;cursor:pointer}
+.reply-quote{border-left:3px solid #5b8cae;background:#dce7ee;border-radius:6px;padding:7px 9px;margin-bottom:8px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.reply-preview{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 16px;background:#e6eef4;border-top:1px solid #d5e0e8}
+.reply-preview div{min-width:0;display:grid;gap:3px}
+.reply-preview small{font-size:10px;color:#527087}
+.reply-preview strong{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reply-preview button{border:0;background:transparent;font-size:22px;color:#526477;cursor:pointer}
+.pinned-message{display:flex;align-items:center;gap:10px;text-align:left;padding:9px 16px;border:0;border-bottom:1px solid #dce5eb;background:#fff;color:#29475e;cursor:pointer}
+.pinned-message span{font-size:11px;font-weight:700;white-space:nowrap}
+.pinned-message strong{font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
