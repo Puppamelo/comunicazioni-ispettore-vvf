@@ -683,6 +683,7 @@
     try {
     const {data,error}=await sb.from("profiles")
       .select("id,display_name,nome,cognome,email,cellulare,is_active,role,account_deleted_at")
+      .is("account_deleted_at",null)
       .order("cognome");
     if(error){el.textContent=error.message;return;}
     el.innerHTML="";
