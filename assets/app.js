@@ -14,7 +14,33 @@
   sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
 
   async function boot() {
-    const {data:{session}} = await sb.auth.getSession();
+    const hashParams = new URLSearchParams(location.hash.slice(1));
+    const setupType = hashParams.get("type");
+    const authError = hashParams.get("error_description") || hashParams.get("error");
+    if (authError) {
+      $("loginView").classList.remove("hidden");
+      say("loginStatus", "Verifica e-mail non riuscita: " + authError);
+      return;
+    }
+    const {data:{session},error} = await sb.auth.getSession();
+    if (error) {
+      say("loginStatus", "Impossibile verificare la sessione: " + error.message);
+      return;
+    }
+    if (setupType === "invite" || setupType === "recovery") {
+      $("loginView").classList.add("hidden");
+      $("appView").classList.add("hidden");
+      $("passwordSetupView").classList.remove("hidden");
+      $("passwordSetupTitle").textContent = setupType === "invite" ? "Completa l'attivazione" : "Imposta una nuova password";
+      $("passwordSetupDescription").textContent = setupType === "invite"
+        ? "Indirizzo e-mail verificato. Scegli una password personale per attivare il tuo account."
+        : "Scegli una nuova password per il tuo account.";
+      if (!session) {
+        $("passwordSetupForm").classList.add("hidden");
+        say("passwordSetupStatus", "Collegamento non valido o scaduto. Chiedi all'amministratore di inviare un nuovo invito.");
+      }
+      return;
+    }
     if (session) await enter();
   }
 
@@ -343,6 +369,40 @@
     } finally {
       button.disabled=false;
       button.textContent="Accedi";
+    }
+  });
+
+  $("passwordSetupForm")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    const password = $("newAccountPassword").value;
+    const confirmation = $("confirmAccountPassword").value;
+    if (password.length < 8) {
+      say("passwordSetupStatus", "La password deve contenere almeno 8 caratteri.");
+      return;
+    }
+    if (password !== confirmation) {
+      say("passwordSetupStatus", "Le due password non coincidono.");
+      return;
+    }
+    const button = $("passwordSetupForm").querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = "Attivazione in corso…";
+    say("passwordSetupStatus", "Salvataggio della password…");
+    try {
+      const {error} = await sb.auth.updateUser({password});
+      if (error) {
+        say("passwordSetupStatus", "Password non salvata: " + error.message);
+        return;
+      }
+      history.replaceState(null, "", location.pathname + location.search);
+      $("passwordSetupView").classList.add("hidden");
+      $("passwordSetupForm").reset();
+      await enter();
+    } catch (err) {
+      say("passwordSetupStatus", "Attivazione non riuscita: " + (err?.message || String(err)));
+    } finally {
+      button.disabled = false;
+      button.textContent = "Conferma e attiva account";
     }
   });
 
