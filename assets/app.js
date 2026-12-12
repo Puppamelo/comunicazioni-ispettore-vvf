@@ -146,7 +146,7 @@
     el.append(toggle);
     rows.forEach(x=>{
       const c=x.conversations;if(!c)return;
-      const row=document.createElement("div");row.className="list-item";
+      const row=document.createElement("div");row.className="list-item";row.dataset.search=String(c.title||"").toLocaleLowerCase("it");
       const open=document.createElement("button");open.className="text-button";
       open.innerHTML=`<strong>${esc(c.title||"Conversazione")}</strong><small>${esc(c.kind==="group"?"Gruppo":"Chat privata")}${x.archived_at?" · ARCHIVIATA":""}</small>`;
       open.addEventListener("click",()=>openChat(c));
@@ -171,11 +171,13 @@
     if(!rows.length){const p=document.createElement("p");p.className="muted";p.textContent=showArchivedChats?"Nessuna chat archiviata.":"Nessuna conversazione disponibile.";el.append(p);}
   }
 
+  $("conversationSearch")?.addEventListener("input",e=>{ const q=e.target.value.trim().toLocaleLowerCase("it"); document.querySelectorAll("#conversationList .list-item").forEach(row=>{row.classList.toggle("hidden",!row.dataset.search?.includes(q));}); });
+
   async function openChat(c){
     activeConversation=c;
     $("sendMessage").classList.toggle("hidden",!!c.archived_at);
     $("chatPanel").classList.remove("hidden");
-    $("conversationList").classList.add("hidden");
+    $("messengerLayout")?.classList.toggle("mobile-chat-open",window.matchMedia("(max-width: 760px)").matches);
     $("chatTitle").textContent=c.title||"Conversazione";
     await loadMessages();
 
@@ -193,7 +195,7 @@
 
   $("backChats").addEventListener("click",async()=>{
     $("chatPanel").classList.add("hidden");
-    $("conversationList").classList.remove("hidden");
+    $("messengerLayout")?.classList.remove("mobile-chat-open");
     if(channel){
       await sb.removeChannel(channel);
       channel=null;
