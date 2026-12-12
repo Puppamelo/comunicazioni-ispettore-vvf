@@ -229,7 +229,10 @@
 
     if(channel)await sb.removeChannel(channel);
 
-    channel=sb.channel("chat-"+c.id)
+    const myUserId=(await sb.auth.getUser()).data.user.id;
+    const presenceLabel=$("chatPresence");
+    const typingLabel=$("typingIndicator");
+    channel=sb.channel("chat-"+c.id,{config:{presence:{key:myUserId}}})
       .on("postgres_changes",{
         event:"INSERT",
         schema:"public",
@@ -242,7 +245,24 @@
         table:"message_reactions",
         filter:`conversation_id=eq.${c.id}`
       },async()=>{await loadMessages();})
-      .subscribe();
+      .on("presence",{event:"sync"},()=>{
+        const state=channel.presenceState();
+        const online=Object.keys(state).filter(key=>key!==myUserId).length;
+        if(presenceLabel)presenceLabel.textContent=online?online+" partecipante/i online":"Nessun altro online";
+      })
+      .on("broadcast",{event:"typing"},({payload})=>{
+        if(!payload||payload.user_id===myUserId)return;
+        if(typingLabel)typingLabel.textContent=(payload.name||"Un partecipante")+" sta scrivendo…";
+        clearTimeout(window.__chatTypingTimer);
+        window.__chatTypingTimer=setTimeout(()=>{if(typingLabel)typingLabel.textContent="";},2400);
+      })
+      .subscribe(async status=>{
+        if(status==="SUBSCRIBED"){
+          await channel.track({user_id:myUserId,name:profile.nome||profile.display_name||"Utente",online_at:new Date().toISOString()});
+          if(presenceLabel)presenceLabel.textContent="Connesso";
+        }
+      });
+
   }
 
   $("backChats").addEventListener("click",async()=>{
@@ -349,6 +369,16 @@
     }));
     el.scrollTop=el.scrollHeight;
   }
+
+  let lastTypingBroadcast=0;
+  $("messageText")?.addEventListener("input",()=>{
+    if(!channel||!activeConversation)return;
+    const now=Date.now();
+    if(now-lastTypingBroadcast<1200)return;
+    lastTypingBroadcast=now;
+    const userId=profile?.id;
+    channel.send({type:"broadcast",event:"typing",payload:{user_id:userId,name:profile?.nome||profile?.display_name||"Un partecipante"}});
+  });
 
   $("clearReply").addEventListener("click",()=>{
     selectedReply=null;
