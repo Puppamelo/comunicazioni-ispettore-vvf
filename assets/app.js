@@ -4,7 +4,8 @@
   const $ = id => document.getElementById(id);
   let sb, profile, activeConversation = null, channel = null, showArchivedChats = false;
   const say = (id, msg) => { $(id).textContent = msg || ""; };
-  const isManager = role => role === "ispettore" || role === "vice_ispettore";
+  const normalizedRole = role => String(role || "").trim().toLowerCase();
+  const isManager = role => ["ispettore", "vice_ispettore"].includes(normalizedRole(role));
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   if (!configured || !window.supabase) { say("loginStatus","Configurazione Supabase da completare in assets/config.js."); return; }
   sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
@@ -48,6 +49,7 @@
     $("roleChip").textContent = profile.role === "ispettore" ? "ISPETTORE" : profile.role === "vice_ispettore" ? "VICE ISPETTORE" : "COMANDANTE";
     $("officialForm").classList.toggle("hidden",!isManager(profile.role));
     $("adminTab").classList.toggle("hidden",!isManager(profile.role));
+    $("adminTab").setAttribute("aria-hidden",String(!isManager(profile.role)));
     $("newChatTools")?.classList.toggle("hidden",!isManager(profile.role));
     $("transferInspectorPanel")?.classList.toggle("hidden",profile.role!=="ispettore");
     const startupTasks=[loadConversations(),loadOfficial(),loadFiles()];
