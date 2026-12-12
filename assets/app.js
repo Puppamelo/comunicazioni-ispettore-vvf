@@ -430,6 +430,7 @@
   let selectedAttachment=null;
   let activeRecorder=null;
   let recorderStream=null;
+  let discardRecording=false;
   let attachmentPreviewUrl=null;
   const attachmentInput=$("fileAttachment");
   const showAttachmentPreview=file=>{
@@ -456,7 +457,7 @@
   });
   $("recordVoice")?.addEventListener("click",async()=>{
     const button=$("recordVoice");
-    if(activeRecorder&&activeRecorder.state==="recording"){activeRecorder.stop();button.textContent="🎙";button.classList.remove("recording");return;}
+    if(activeRecorder&&activeRecorder.state==="recording"){activeRecorder.stop();button.textContent="🎙";button.classList.remove("recording");$("cancelVoice").classList.add("hidden");return;}
     if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){say("chatSendStatus","Registrazione vocale non supportata da questo browser.");return;}
     try{
       recorderStream=await navigator.mediaDevices.getUserMedia({audio:true});
@@ -466,17 +467,33 @@
       activeRecorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data);};
       activeRecorder.onstop=()=>{
         const type=activeRecorder.mimeType||"audio/webm";
-        const ext=type.includes("ogg")?"ogg":type.includes("mp4")?"m4a":"webm";
-        selectedAttachment=new File([new Blob(chunks,{type})],"messaggio-vocale."+ext,{type});
-        $("fileAttachment").value="";
-        showAttachmentPreview(selectedAttachment);
+        if(!discardRecording){
+          const ext=type.includes("ogg")?"ogg":type.includes("mp4")?"m4a":"webm";
+          selectedAttachment=new File([new Blob(chunks,{type})],"messaggio-vocale."+ext,{type});
+          $("fileAttachment").value="";
+          showAttachmentPreview(selectedAttachment);
+        }else{
+          selectedAttachment=null;
+          $("attachmentPreview").classList.add("hidden");
+          $("attachmentPreview").innerHTML="";
+          say("chatSendStatus","Registrazione annullata.");
+        }
+        discardRecording=false;
         recorderStream?.getTracks().forEach(track=>track.stop());
         recorderStream=null;activeRecorder=null;
+        $("cancelVoice").classList.add("hidden");
+        $("recordVoice").textContent="🎙";$("recordVoice").classList.remove("recording");
       };
       activeRecorder.start();
       button.textContent="■";button.classList.add("recording");
-      say("chatSendStatus","Registrazione in corso. Premi ■ per terminare.");
+      $("cancelVoice").classList.remove("hidden");
+      say("chatSendStatus","Registrazione in corso. Premi ■ per terminare oppure × per annullare.");
     }catch(err){say("chatSendStatus","Microfono non disponibile o permesso negato: "+(err?.message||"errore"));}
+  });
+  $("cancelVoice")?.addEventListener("click",()=>{
+    if(!activeRecorder||activeRecorder.state!=="recording")return;
+    discardRecording=true;
+    activeRecorder.stop();
   });
   $("sendMessage").addEventListener("submit",async e=>{
     e.preventDefault();
