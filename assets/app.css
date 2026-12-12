@@ -144,3 +144,7 @@ html[data-theme="dark"] .muted,html[data-theme="dark"] p,html[data-theme="dark"]
 .attachment-preview-item .chat-image{max-width:110px;max-height:90px;object-fit:contain}
 .attachment-preview-item span{font-size:.85rem;overflow-wrap:anywhere}
 @media(max-width:600px){.chat-search-tools{gap:7px;padding:7px 9px}.chat-search-tools label{font-size:.78rem}}
+
+
+.chat-search-tools label{cursor:pointer}
+.chat-search-tools input[type="checkbox"]{accent-color:var(--accent,#b3261e)}
