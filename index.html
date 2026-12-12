@@ -7,7 +7,7 @@
   <meta name="description" content="Comunicazioni riservate dell'Ispettore VVF">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./assets/app.css?v=51">
+  <link rel="stylesheet" href="./assets/app.css?v=52">
   <title>Comunicazioni Ispettore VVF</title>
 </head>
 <body>
@@ -126,6 +126,8 @@
               <input id="personCognome" placeholder="Cognome" required maxlength="80">
               <input id="personCellulare" type="tel" placeholder="Cellulare" required maxlength="30">
               <input id="personEmail" type="email" placeholder="E-mail" required>
+              <label for="personPassword">Password iniziale (almeno 8 caratteri)</label>
+              <input id="personPassword" type="password" placeholder="Assegna una password iniziale" autocomplete="new-password" minlength="8" required>
               <select id="personRole" required><option value="comandante">Comandante</option><option value="vice_ispettore">Vice Ispettore</option></select>
               <button class="primary">Invia invito</button>
               <p id="personnelStatus" class="status" role="status"></p>
@@ -151,6 +153,6 @@
   <footer>Accesso riservato · Comunicazioni Ispettore VVF</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/app.js?v=51"></script>
+  <script src="./assets/app.js?v=52"></script>
 </body>
 </html>
