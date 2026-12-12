@@ -236,6 +236,12 @@
         table:"messages",
         filter:`conversation_id=eq.${c.id}`
       },async()=>{await loadMessages();await markConversationRead(c);await loadConversations();})
+      .on("postgres_changes",{
+        event:"*",
+        schema:"public",
+        table:"message_reactions",
+        filter:`conversation_id=eq.${c.id}`
+      },async()=>{await loadMessages();})
       .subscribe();
   }
 
@@ -265,48 +271,82 @@
 
   async function loadMessages(){
     if(!activeConversation)return;
-
     const {data,error}=await sb.from("messages")
-      .select("id,body,reply_to_id,created_at,sender_id,profiles(display_name,role,nome,cognome)")
+      .select("id,body,reply_to_id,created_at,sender_id,attachment_path,attachment_name,attachment_mime,attachment_size,profiles(display_name,role,nome,cognome)")
       .eq("conversation_id",activeConversation.id)
       .order("created_at");
-
     const el=$("messageList");
     if(error){el.textContent=error.message;return;}
-
     const me=(await sb.auth.getUser()).data.user.id;
+    const [{data:reactions,error:reactionError}]=await Promise.all([
+      sb.from("message_reactions").select("id,message_id,user_id,emoji").eq("conversation_id",activeConversation.id)
+    ]);
+    if(reactionError) console.warn("Reazioni non disponibili:",reactionError.message);
     const byId=new Map((data||[]).map(m=>[m.id,m]));
+    const reactionGroups=new Map();
+    (reactions||[]).forEach(r=>{
+      if(!reactionGroups.has(r.message_id))reactionGroups.set(r.message_id,[]);
+      reactionGroups.get(r.message_id).push(r);
+    });
+    const emojiSet=["👍","❤️","😂","😮","🙏","🔥"];
     el.innerHTML=(data||[]).map(m=>{
       const sender=m.profiles||{};
       const senderName=sender.role==="ispettore"?"Ispettore":sender.role==="vice_ispettore"?"Vice Ispettore":([sender.nome,sender.cognome].filter(Boolean).join(" ")||sender.display_name||"Utente");
       const parent=m.reply_to_id?byId.get(m.reply_to_id):null;
-      const quote=parent?`<div class="reply-quote">${esc(parent.body.slice(0,180))}</div>`:"";
+      const quote=parent?'<div class="reply-quote">'+esc(parent.body.slice(0,180))+'</div>':"";
       const pinLabel=pinnedMessageId===m.id?"Rimuovi fissaggio":"Fissa in alto";
-      return `<div class="bubble ${m.sender_id===me?"mine":""}" data-message-id="${esc(m.id)}">${quote}<div class="bubble-body">${esc(m.body)}</div><small>${esc(senderName)} · ${new Date(m.created_at).toLocaleString("it-IT")}</small><div class="message-actions"><button type="button" class="message-action" data-action="reply" data-id="${esc(m.id)}">Rispondi</button><button type="button" class="message-action" data-action="pin" data-id="${esc(m.id)}">${pinLabel}</button></div></div>`;
+      const mine=(reactionGroups.get(m.id)||[]);
+      const reactionsHtml=emojiSet.map(emoji=>{
+        const matches=mine.filter(x=>x.emoji===emoji);
+        return '<button type="button" class="reaction-chip '+(matches.some(x=>x.user_id===me)?"mine":"")+'" data-action="react" data-id="'+esc(m.id)+'" data-emoji="'+emoji+'" aria-pressed="'+matches.some(x=>x.user_id===me)+'">'+emoji+(matches.length?" "+matches.length:"")+'</button>';
+      }).join("");
+      const attachment=m.attachment_path?'<div class="message-attachment" data-attachment="'+esc(m.id)+'"><span>Caricamento allegato…</span></div>':"";
+      const body=m.body?'<div class="bubble-body">'+esc(m.body)+'</div>':"";
+      return '<div class="bubble '+(m.sender_id===me?"mine":"")+'" data-message-id="'+esc(m.id)+'">'+quote+body+attachment+'<small>'+esc(senderName)+' · '+new Date(m.created_at).toLocaleString("it-IT")+'</small><div class="reaction-row">'+reactionsHtml+'</div><div class="message-actions"><button type="button" class="message-action" data-action="reply" data-id="'+esc(m.id)+'">Rispondi</button><button type="button" class="message-action" data-action="pin" data-id="'+esc(m.id)+'">'+pinLabel+'</button></div></div>';
     }).join("");
-
+    for(const m of data||[]){
+      if(!m.attachment_path)continue;
+      const target=el.querySelector('[data-attachment="'+CSS.escape(m.id)+'"]');
+      if(!target)continue;
+      const {data:link,error:linkError}=await sb.storage.from("chat-allegati").createSignedUrl(m.attachment_path,3600);
+      if(linkError||!link?.signedUrl){target.textContent="Allegato non disponibile";continue;}
+      const url=esc(link.signedUrl);
+      if(m.attachment_mime?.startsWith("image/"))target.innerHTML='<a href="'+url+'" target="_blank" rel="noopener"><img class="chat-image" src="'+url+'" alt="'+esc(m.attachment_name||"Immagine allegata")+'"></a>';
+      else if(m.attachment_mime?.startsWith("audio/"))target.innerHTML='<audio controls preload="metadata" src="'+url+'"></audio>';
+      else target.innerHTML='<a class="chat-file-link" href="'+url+'" target="_blank" rel="noopener">📄 '+esc(m.attachment_name||"Apri documento")+'</a>';
+    }
     el.querySelectorAll("[data-action='reply']").forEach(button=>button.addEventListener("click",()=>{
       const message=byId.get(button.dataset.id);if(!message)return;
       selectedReply=message;
-      $("replyPreviewText").textContent=message.body.slice(0,180);
+      $("replyPreviewText").textContent=message.body.slice(0,180)||message.attachment_name||"Allegato";
       $("replyPreview").classList.remove("hidden");
       $("messageText").focus();
     }));
+    el.querySelectorAll("[data-action='react']").forEach(button=>button.addEventListener("click",async()=>{
+      button.disabled=true;
+      const emoji=button.dataset.emoji;
+      const existing=(reactionGroups.get(button.dataset.id)||[]).find(x=>x.user_id===me&&x.emoji===emoji);
+      const result=existing
+        ?await sb.from("message_reactions").delete().eq("id",existing.id)
+        :await sb.from("message_reactions").insert({message_id:button.dataset.id,conversation_id:activeConversation.id,user_id:me,emoji});
+      button.disabled=false;
+      if(result.error){alert("Reazione non salvata: "+result.error.message);return;}
+      await loadMessages();
+    }));
     el.querySelectorAll("[data-action='pin']").forEach(button=>button.addEventListener("click",async()=>{
       const messageId=button.dataset.id;
-      const me=(await sb.auth.getUser()).data.user.id;
+      const userId=(await sb.auth.getUser()).data.user.id;
       if(pinnedMessageId===messageId){
         const {error}=await sb.from("conversation_pins").delete().eq("conversation_id",activeConversation.id);
         if(error){alert("Non è stato possibile rimuovere il messaggio fissato: "+error.message);return;}
       }else{
         const {error:removeError}=await sb.from("conversation_pins").delete().eq("conversation_id",activeConversation.id);
         if(removeError){alert("Non è stato possibile aggiornare il messaggio fissato: "+removeError.message);return;}
-        const {error}=await sb.from("conversation_pins").insert({conversation_id:activeConversation.id,message_id:messageId,pinned_by:me});
+        const {error}=await sb.from("conversation_pins").insert({conversation_id:activeConversation.id,message_id:messageId,pinned_by:userId});
         if(error){alert("Non è stato possibile fissare il messaggio: "+error.message);return;}
       }
       await loadPinnedMessage();await loadMessages();
     }));
-
     el.scrollTop=el.scrollHeight;
   }
 
@@ -322,23 +362,78 @@
     target?.scrollIntoView({behavior:"smooth",block:"center"});
   });
 
+  let selectedAttachment=null;
+  let activeRecorder=null;
+  let recorderStream=null;
+  const attachmentInput=$("fileAttachment");
+  $("attachFile")?.addEventListener("click",()=>attachmentInput?.click());
+  attachmentInput?.addEventListener("change",()=>{
+    selectedAttachment=attachmentInput.files?.[0]||null;
+    const preview=$("attachmentPreview");
+    if(!selectedAttachment){preview.classList.add("hidden");preview.textContent="";return;}
+    preview.textContent="Allegato: "+selectedAttachment.name+" ("+(selectedAttachment.size/1024/1024).toFixed(1)+" MB)";
+    preview.classList.remove("hidden");
+  });
+  $("recordVoice")?.addEventListener("click",async()=>{
+    const button=$("recordVoice");
+    if(activeRecorder&&activeRecorder.state==="recording"){activeRecorder.stop();button.textContent="🎙";button.classList.remove("recording");return;}
+    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){say("chatSendStatus","Registrazione vocale non supportata da questo browser.");return;}
+    try{
+      recorderStream=await navigator.mediaDevices.getUserMedia({audio:true});
+      const mime=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"].find(type=>MediaRecorder.isTypeSupported(type));
+      activeRecorder=new MediaRecorder(recorderStream,mime?{mimeType:mime}:{});
+      const chunks=[];
+      activeRecorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data);};
+      activeRecorder.onstop=()=>{
+        const type=activeRecorder.mimeType||"audio/webm";
+        const ext=type.includes("ogg")?"ogg":type.includes("mp4")?"m4a":"webm";
+        selectedAttachment=new File([new Blob(chunks,{type})],"messaggio-vocale."+ext,{type});
+        $("fileAttachment").value="";
+        $("attachmentPreview").textContent="Messaggio vocale pronto ("+(selectedAttachment.size/1024/1024).toFixed(2)+" MB). Premi Invia.";
+        $("attachmentPreview").classList.remove("hidden");
+        recorderStream?.getTracks().forEach(track=>track.stop());
+        recorderStream=null;activeRecorder=null;
+      };
+      activeRecorder.start();
+      button.textContent="■";button.classList.add("recording");
+      say("chatSendStatus","Registrazione in corso. Premi ■ per terminare.");
+    }catch(err){say("chatSendStatus","Microfono non disponibile o permesso negato: "+(err?.message||"errore"));}
+  });
   $("sendMessage").addEventListener("submit",async e=>{
     e.preventDefault();
     const body=$("messageText").value.trim();
-    if(!body||!activeConversation)return;
-
-    const payload={conversation_id:activeConversation.id,body};
+    const file=selectedAttachment;
+    if((!body&&!file)||!activeConversation)return;
+    const submit=$("sendMessage").querySelector('button[type="submit"]');
+    submit.disabled=true;
+    say("chatSendStatus","Invio in corso…");
+    const userId=(await sb.auth.getUser()).data.user.id;
+    let attachmentPath=null;
+    if(file){
+      const mime=(file.type||"application/octet-stream").split(";")[0];
+      const allowed=["image/jpeg","image/png","application/pdf","audio/webm","audio/ogg","audio/mpeg","audio/mp4","audio/aac"];
+      if(file.size>20*1024*1024||!allowed.includes(mime)){
+        submit.disabled=false;say("chatSendStatus","Formato non supportato o file superiore a 20 MB.");return;
+      }
+      const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100);
+      attachmentPath=activeConversation.id+"/"+userId+"/"+crypto.randomUUID()+"-"+safe;
+      const {error:uploadError}=await sb.storage.from("chat-allegati").upload(attachmentPath,file,{upsert:false,contentType:mime});
+      if(uploadError){submit.disabled=false;say("chatSendStatus","Allegato non caricato: "+uploadError.message);return;}
+    }
+    const payload={conversation_id:activeConversation.id,body,sender_id:userId};
     if(selectedReply)payload.reply_to_id=selectedReply.id;
+    if(file){payload.attachment_path=attachmentPath;payload.attachment_name=file.name;payload.attachment_mime=(file.type||"application/octet-stream").split(";")[0];payload.attachment_size=file.size;}
     const {error}=await sb.from("messages").insert(payload);
-
-    if(error){alert(error.message);return;}
+    if(error){
+      if(attachmentPath)await sb.storage.from("chat-allegati").remove([attachmentPath]);
+      submit.disabled=false;say("chatSendStatus","Invio non riuscito: "+error.message);return;
+    }
     $("messageText").value="";
-    selectedReply=null;
-    $("replyPreview").classList.add("hidden");
-    $("replyPreviewText").textContent="";
-    await loadMessages();
-    await markConversationRead(activeConversation);
-    await loadConversations();
+    selectedAttachment=null;attachmentInput.value="";
+    $("attachmentPreview").classList.add("hidden");$("attachmentPreview").textContent="";
+    selectedReply=null;$("replyPreview").classList.add("hidden");$("replyPreviewText").textContent="";
+    submit.disabled=false;say("chatSendStatus","");
+    await loadMessages();await markConversationRead(activeConversation);await loadConversations();
   });
 
   // NUOVE CHAT: privata tramite Corpo oppure gruppo generale con tutto il personale.
