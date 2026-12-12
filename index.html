@@ -7,7 +7,7 @@
   <meta name="description" content="Comunicazioni riservate dell'Ispettore VVF">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./assets/app.css?v=43">
+  <link rel="stylesheet" href="./assets/app.css?v=44">
   <title>Comunicazioni Ispettore VVF</title>
 </head>
 <body>
@@ -36,7 +36,10 @@
         <button type="button" id="acceptInspectorTransfer" class="primary">ACCETTA L'INVITO</button>
         <p id="candidateTransferStatus" class="status" role="status"></p>
       </section>
-      <details id="profileDetailsPanel" class="panel" style="margin-bottom:1rem"><summary>Modifica i miei dati</summary><form id="myProfileForm" class="compose"><label for="myProfileNome">Nome</label><input id="myProfileNome" maxlength="80" required><label for="myProfileCognome">Cognome</label><input id="myProfileCognome" maxlength="80" required><label for="myProfileCellulare">Cellulare</label><input id="myProfileCellulare" type="tel" maxlength="30"><label for="myProfileEmail">E-mail (non modificabile)</label><input id="myProfileEmail" type="email" disabled><button class="primary" type="submit">Salva i miei dati</button><p id="myProfileStatus" class="status" role="status"></p></form></details>
+      <details id="profileDetailsPanel" class="panel" style="margin-bottom:1rem"><summary>Modifica i miei dati</summary><form id="myProfileForm" class="compose"><label for="myProfileNome">Nome</label><input id="myProfileNome" maxlength="80" required><label for="myProfileCognome">Cognome</label><input id="myProfileCognome" maxlength="80" required><label for="myProfileCellulare">Cellulare</label><input id="myProfileCellulare" type="tel" maxlength="30"><label for="myProfileEmail">E-mail (non modificabile)</label><input id="myProfileEmail" type="email" disabled>
+<label for="pushPreviewToggle">Anteprima nelle notifiche</label><label class="group-posting-setting"><input id="pushPreviewToggle" type="checkbox"> Mostra il contenuto dei messaggi nelle notifiche push</label>
+<div class="inline-form"><button type="button" id="enablePush" class="secondary">Attiva notifiche push</button><button type="button" id="disablePush" class="secondary">Disattiva notifiche</button></div>
+<p id="pushStatus" class="status" role="status"></p><button class="primary" type="submit">Salva i miei dati</button><p id="myProfileStatus" class="status" role="status"></p></form></details>
       <nav id="appTabs" class="tabs" aria-label="Sezioni">
         <button class="tab active" data-tab="messages">Chat</button>
         <button class="tab" data-tab="official">Comunicazioni ufficiali</button>
@@ -131,6 +134,6 @@
   <footer>Accesso riservato · Comunicazioni Ispettore VVF</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/app.js?v=43"></script>
+  <script src="./assets/app.js?v=44"></script>
 </body>
 </html>
