@@ -1014,8 +1014,9 @@
       const chunks=[];
       activeRecorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data);};
       activeRecorder.onstop=()=>{
+        const wasDiscarded=discardRecording;
         const type=activeRecorder.mimeType||"audio/webm";
-        if(!discardRecording){
+        if(!wasDiscarded){
           const ext=type.includes("ogg")?"ogg":type.includes("mp4")?"m4a":"webm";
           selectedAttachments=[new File([new Blob(chunks,{type})],"messaggio-vocale."+ext,{type})];
           attachmentInput.value="";
@@ -1033,7 +1034,7 @@
         recorderStream=null;activeRecorder=null;
         $("cancelVoice").classList.add("hidden");
         $("recordVoice").textContent="🎙";$("recordVoice").classList.remove("recording");
-        if(!discardRecording)say("chatSendStatus","Vocale pronto. Puoi ascoltarlo prima di inviarlo.");
+        if(!wasDiscarded)say("chatSendStatus","Vocale pronto. Puoi ascoltarlo prima di inviarlo.");
       };
       activeRecorder.start();
       voiceRecordingStartedAt=Date.now();
