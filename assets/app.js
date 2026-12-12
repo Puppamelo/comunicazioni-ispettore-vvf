@@ -304,7 +304,7 @@
         say("loginStatus","Per proseguire, l'Ispettore deve inserire il proprio nome.");
         return;
       }
-      const { error: nomeError } = await sb.from("profiles").update({ nome: nomeInserito.trim() }).eq("id", user.id);
+      const { error: nomeError } = await sb.rpc("set_my_initial_name", { p_nome: nomeInserito.trim() });
       if (nomeError) {
         say("loginStatus","Non è stato possibile salvare il nome: " + nomeError.message);
         return;
