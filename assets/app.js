@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   let sb, profile, activeConversation = null, channel = null, showArchivedChats = false, selectedReply = null, pinnedMessageId = null;
   const contactNames = new Map();
+  const contactRoles = new Map();
   const say = (id, msg) => { $(id).textContent = msg || ""; };
   const normalizedRole = role => String(role || "").trim().toLowerCase();
   const isManager = role => ["ispettore", "vice_ispettore"].includes(normalizedRole(role));
@@ -344,7 +345,8 @@
     const emojiSet=["👍","❤️","😂","😮","🙏","🔥"];
     el.innerHTML=(data||[]).map(m=>{
       const sender=m.profiles||{};
-      const senderName=sender.role==="ispettore"?"Ispettore":sender.role==="vice_ispettore"?"Vice Ispettore":([sender.nome,sender.cognome].filter(Boolean).join(" ")||sender.display_name||m.sender_name_snapshot||"Utente");
+      const senderRole=sender.role||contactRoles.get(m.sender_id);
+      const senderName=senderRole==="ispettore"?"Ispettore":senderRole==="vice_ispettore"?"Vice Ispettore":(contactNames.get(m.sender_id)||[sender.nome,sender.cognome].filter(Boolean).join(" ")||sender.display_name||m.sender_name_snapshot||(m.sender_id===me?[profile.nome,profile.cognome].filter(Boolean).join(" ")||profile.display_name:"Utente"));
       const parent=m.reply_to_id?byId.get(m.reply_to_id):null;
       const quote=parent?'<div class="reply-quote">'+esc(parent.body.slice(0,180))+'</div>':"";
       const pinLabel=pinnedMessageId===m.id?"Rimuovi fissaggio":"Fissa in alto";
@@ -550,6 +552,7 @@
     const {data,error}=await sb.rpc("list_chat_contacts");
     select.innerHTML="";
     contactNames.clear();
+    contactRoles.clear();
     if(error){
       select.innerHTML='<option value="">Elenco personale non disponibile</option>';
       say("directChatStatus","Impossibile caricare il personale: "+error.message);
@@ -558,6 +561,7 @@
     const people=data||[];
     people.forEach(person=>{
       contactNames.set(person.user_id,person.display_name);
+      contactRoles.set(person.user_id,person.role);
       const option=document.createElement("option");
       option.value=person.user_id;
       option.textContent=(person.display_name||"Utente")+
