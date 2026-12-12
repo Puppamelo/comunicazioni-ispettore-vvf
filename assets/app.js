@@ -363,7 +363,11 @@
       if(linkError||!link?.signedUrl){target.textContent="Allegato non disponibile";continue;}
       const url=esc(link.signedUrl);
       if(m.attachment_mime?.startsWith("image/"))target.innerHTML='<a href="'+url+'" target="_blank" rel="noopener"><img class="chat-image" src="'+url+'" alt="'+esc(m.attachment_name||"Immagine allegata")+'"></a>';
-      else if(m.attachment_mime?.startsWith("audio/"))target.innerHTML='<audio controls preload="metadata" src="'+url+'"></audio>';
+      else if(m.attachment_mime?.startsWith("audio/")){
+        target.innerHTML='<div class="audio-player"><audio controls preload="metadata" src="'+url+'"></audio><select class="audio-speed" aria-label="Velocità audio"><option value="1">1×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></div>';
+        const audio=target.querySelector("audio");
+        target.querySelector(".audio-speed").addEventListener("change",event=>{audio.playbackRate=Number(event.target.value);});
+      }
       else target.innerHTML='<a class="chat-file-link" href="'+url+'" target="_blank" rel="noopener">📄 '+esc(m.attachment_name||"Apri documento")+'</a>';
     }
     el.querySelectorAll("[data-action='reply']").forEach(button=>button.addEventListener("click",()=>{
@@ -426,14 +430,29 @@
   let selectedAttachment=null;
   let activeRecorder=null;
   let recorderStream=null;
+  let attachmentPreviewUrl=null;
   const attachmentInput=$("fileAttachment");
+  const showAttachmentPreview=file=>{
+    const preview=$("attachmentPreview");
+    if(attachmentPreviewUrl){URL.revokeObjectURL(attachmentPreviewUrl);attachmentPreviewUrl=null;}
+    preview.innerHTML="";
+    if(!file){preview.classList.add("hidden");return;}
+    const label=document.createElement("span");
+    label.textContent="Allegato: "+file.name+" ("+(file.size/1024/1024).toFixed(1)+" MB)";
+    preview.append(label);
+    if(file.type.startsWith("image/")){
+      attachmentPreviewUrl=URL.createObjectURL(file);
+      const img=document.createElement("img");img.className="chat-image attachment-local-preview";img.src=attachmentPreviewUrl;img.alt="Anteprima allegato";preview.append(img);
+    }else if(file.type.startsWith("audio/")){
+      attachmentPreviewUrl=URL.createObjectURL(file);
+      const audio=document.createElement("audio");audio.controls=true;audio.src=attachmentPreviewUrl;preview.append(audio);
+    }
+    preview.classList.remove("hidden");
+  };
   $("attachFile")?.addEventListener("click",()=>attachmentInput?.click());
   attachmentInput?.addEventListener("change",()=>{
     selectedAttachment=attachmentInput.files?.[0]||null;
-    const preview=$("attachmentPreview");
-    if(!selectedAttachment){preview.classList.add("hidden");preview.textContent="";return;}
-    preview.textContent="Allegato: "+selectedAttachment.name+" ("+(selectedAttachment.size/1024/1024).toFixed(1)+" MB)";
-    preview.classList.remove("hidden");
+    showAttachmentPreview(selectedAttachment);
   });
   $("recordVoice")?.addEventListener("click",async()=>{
     const button=$("recordVoice");
@@ -450,8 +469,7 @@
         const ext=type.includes("ogg")?"ogg":type.includes("mp4")?"m4a":"webm";
         selectedAttachment=new File([new Blob(chunks,{type})],"messaggio-vocale."+ext,{type});
         $("fileAttachment").value="";
-        $("attachmentPreview").textContent="Messaggio vocale pronto ("+(selectedAttachment.size/1024/1024).toFixed(2)+" MB). Premi Invia.";
-        $("attachmentPreview").classList.remove("hidden");
+        showAttachmentPreview(selectedAttachment);
         recorderStream?.getTracks().forEach(track=>track.stop());
         recorderStream=null;activeRecorder=null;
       };
@@ -491,7 +509,8 @@
     }
     $("messageText").value="";
     selectedAttachment=null;attachmentInput.value="";
-    $("attachmentPreview").classList.add("hidden");$("attachmentPreview").textContent="";
+    $("attachmentPreview").classList.add("hidden");$("attachmentPreview").innerHTML="";
+    if(attachmentPreviewUrl){URL.revokeObjectURL(attachmentPreviewUrl);attachmentPreviewUrl=null;}
     selectedReply=null;$("replyPreview").classList.add("hidden");$("replyPreviewText").textContent="";
     submit.disabled=false;say("chatSendStatus","");
     await loadMessages();await markConversationRead(activeConversation);await loadConversations();
