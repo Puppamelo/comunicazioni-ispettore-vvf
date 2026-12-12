@@ -150,6 +150,18 @@
       return [x.conversation_id,countError?0:(count||0)];
     }));
     const unreadByChat=new Map(unreadCounts);
+    const conversationIds=rows.map(x=>x.conversation_id);
+    const latestByChat=new Map();
+    if(conversationIds.length){
+      const {data:recentMessages,error:recentError}=await sb.from("messages")
+        .select("conversation_id,body,created_at,attachment_name")
+        .in("conversation_id",conversationIds)
+        .order("created_at",{ascending:false});
+      if(recentError)console.warn("Anteprime conversazioni non disponibili:",recentError.message);
+      (recentMessages||[]).forEach(message=>{
+        if(!latestByChat.has(message.conversation_id))latestByChat.set(message.conversation_id,message);
+      });
+    }
     const toggle=document.createElement("button");
     toggle.className="secondary";
     toggle.textContent=showArchivedChats?"← Chat attive":"Archiviate";
@@ -159,7 +171,10 @@
       const c=x.conversations;if(!c)return;
       const row=document.createElement("div");row.className="list-item";row.dataset.search=String(c.title||"").toLocaleLowerCase("it");
       const open=document.createElement("button");open.className="text-button";
-      open.innerHTML=`<strong>${esc(c.title||"Conversazione")}</strong><small>${esc(c.kind==="group"?"Gruppo":"Chat privata")}${x.archived_at?" · ARCHIVIATA":""}</small>`;
+      const lastMessage=latestByChat.get(c.id);
+      const preview=lastMessage?(lastMessage.body||lastMessage.attachment_name||"Allegato"):"Nessun messaggio";
+      const previewTime=lastMessage?new Date(lastMessage.created_at).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}):"";
+      open.innerHTML=`<strong>${esc(c.title||"Conversazione")}</strong><small>${esc(c.kind==="group"?"Gruppo":"Chat privata")} · ${esc(preview.slice(0,58))} ${esc(previewTime)}${x.archived_at?" · ARCHIVIATA":""}</small>`;
       open.addEventListener("click",()=>openChat(c));
       const archive=document.createElement("button");archive.className="secondary";
       archive.textContent=x.archived_at?"Ripristina":"Archivia";
