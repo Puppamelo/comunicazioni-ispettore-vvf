@@ -135,3 +135,12 @@ html[data-theme="dark"] .muted,html[data-theme="dark"] p,html[data-theme="dark"]
 .audio-speed{width:52px;padding:5px 3px;border:1px solid #d5e0e7;border-radius:8px;background:#fff;color:#29475e;font-size:11px}
 .attachment-local-preview{margin-top:7px;max-height:150px}
 #attachmentPreview audio{display:block;width:min(100%,300px);margin-top:7px}
+
+
+.chat-search-tools{display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid var(--border,#ddd);background:var(--panel,#fff)}
+.chat-search-tools input[type="search"]{flex:1;min-width:0;padding:9px 12px;border:1px solid var(--border,#ddd);border-radius:12px;background:var(--surface,#fff);color:inherit}
+.chat-search-tools label{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:.85rem}
+.attachment-preview-item{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0}
+.attachment-preview-item .chat-image{max-width:110px;max-height:90px;object-fit:contain}
+.attachment-preview-item span{font-size:.85rem;overflow-wrap:anywhere}
+@media(max-width:600px){.chat-search-tools{gap:7px;padding:7px 9px}.chat-search-tools label{font-size:.78rem}}
