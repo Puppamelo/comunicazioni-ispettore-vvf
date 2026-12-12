@@ -43,6 +43,11 @@
             <div class="messenger-sidebar-head">
               <div><p class="eyebrow">MESSAGGI</p><h2>Conversazioni</h2><p>Le tue chat private e di gruppo.</p></div>
             </div>
+            <div id="directChatTools" class="new-chat-tools direct-chat-tools">
+              <label for="directPersonSelect">Nuova chat privata</label>
+              <div class="inline-form"><select id="directPersonSelect" class="corpo-select"><option value="">Caricamento personale…</option></select><button id="startDirectChat" class="primary" type="button">Apri chat</button></div>
+              <p id="directChatStatus" class="status" role="status"></p>
+            </div>
             <div id="newChatTools" class="new-chat-tools">
               <label for="privateCorpoSelect">Apri chat privata con il Comandante del Corpo</label>
               <div class="inline-form"><select id="privateCorpoSelect" class="corpo-select"><option value="">Caricamento Corpi…</option></select><button id="startPrivateChat" class="primary">Apri chat privata</button></div>
@@ -110,6 +115,6 @@
   <footer>Accesso riservato · Comunicazioni Ispettore VVF</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/app.js?v=36"></script>
+  <script src="./assets/app.js?v=37"></script>
 </body>
 </html>
