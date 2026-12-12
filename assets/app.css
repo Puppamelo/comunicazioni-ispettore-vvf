@@ -237,3 +237,8 @@ html[data-theme="dark"] .muted,html[data-theme="dark"] p,html[data-theme="dark"]
  .chat{height:100%;overflow:hidden}
  .message-list{flex:1 1 auto}
 }
+
+.voice-recording-indicator{color:#b44b43!important;font-weight:700}
+#recordVoice.recording{background:#fde8e6;border-color:#e8aaa4;color:#a52e28;animation:voicePulse 1.2s ease-in-out infinite}
+@keyframes voicePulse{50%{box-shadow:0 0 0 5px rgba(190,65,55,.12)}}
+@media(prefers-reduced-motion:reduce){#recordVoice.recording{animation:none}}
