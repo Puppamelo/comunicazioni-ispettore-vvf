@@ -7,7 +7,7 @@
   <meta name="description" content="Comunicazioni riservate dell'Ispettore VVF">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./assets/app.css?v=42">
+  <link rel="stylesheet" href="./assets/app.css?v=43">
   <title>Comunicazioni Ispettore VVF</title>
 </head>
 <body>
@@ -30,8 +30,14 @@
 
     <section id="appView" class="hidden">
       <div class="welcome"><div><p class="eyebrow">AREA RISERVATA</p><h1 id="welcomeTitle">Comunicazioni</h1></div><span id="roleChip" class="chip"></span></div>
-      <details class="panel" style="margin-bottom:1rem"><summary>Modifica i miei dati</summary><form id="myProfileForm" class="compose"><label for="myProfileNome">Nome</label><input id="myProfileNome" maxlength="80" required><label for="myProfileCognome">Cognome</label><input id="myProfileCognome" maxlength="80" required><label for="myProfileCellulare">Cellulare</label><input id="myProfileCellulare" type="tel" maxlength="30"><label for="myProfileEmail">E-mail (non modificabile)</label><input id="myProfileEmail" type="email" disabled><button class="primary" type="submit">Salva i miei dati</button><p id="myProfileStatus" class="status" role="status"></p></form></details>
-      <nav class="tabs" aria-label="Sezioni">
+      <section id="inspectorCandidatePanel" class="panel hidden">
+        <h2>Invito a Ispettore</h2>
+        <p>Hai ricevuto un invito a subentrare nell'incarico di Ispettore. L'accettazione registra la tua disponibilità, ma non trasferisce subito l'accesso alle conversazioni private dell'Ispettore uscente.</p>
+        <button type="button" id="acceptInspectorTransfer" class="primary">ACCETTA L'INVITO</button>
+        <p id="candidateTransferStatus" class="status" role="status"></p>
+      </section>
+      <details id="profileDetailsPanel" class="panel" style="margin-bottom:1rem"><summary>Modifica i miei dati</summary><form id="myProfileForm" class="compose"><label for="myProfileNome">Nome</label><input id="myProfileNome" maxlength="80" required><label for="myProfileCognome">Cognome</label><input id="myProfileCognome" maxlength="80" required><label for="myProfileCellulare">Cellulare</label><input id="myProfileCellulare" type="tel" maxlength="30"><label for="myProfileEmail">E-mail (non modificabile)</label><input id="myProfileEmail" type="email" disabled><button class="primary" type="submit">Salva i miei dati</button><p id="myProfileStatus" class="status" role="status"></p></form></details>
+      <nav id="appTabs" class="tabs" aria-label="Sezioni">
         <button class="tab active" data-tab="messages">Chat</button>
         <button class="tab" data-tab="official">Comunicazioni ufficiali</button>
         <button class="tab" data-tab="files">Documenti</button>
@@ -104,7 +110,7 @@
               <button class="primary">Invia invito</button>
               <p id="personnelStatus" class="status" role="status"></p>
             </form>
-            <div id="transferInspectorPanel" class="admin-section"><h3>Trasferimento incarico Ispettore</h3><p>Il nuovo Ispettore sarà invitato a un indirizzo e-mail diverso. Il passaggio sarà completato solo dopo l'accettazione dell'invito. Il tuo account sarà quindi disattivato definitivamente. Chat, comunicazioni e storico resteranno conservati.</p><form id="transferInspectorForm" class="inline-form"><label for="transferInspectorEmail">Nuovo indirizzo e-mail</label><input id="transferInspectorEmail" type="email" autocomplete="email" placeholder="nuovo.ispettore@email.it" required><button class="danger" type="submit">TRASFERISCI INCARICO</button></form><p id="transferInspectorStatus" class="status" role="status">Il trasferimento tramite invito non è ancora attivo. Nessun account verrà modificato da questo pannello.</p></div>
+            <div id="transferInspectorPanel" class="admin-section"><h3>Trasferimento incarico Ispettore</h3><p>Invita il successore a un indirizzo e-mail diverso. Il tuo account resta attivo. Il passaggio si completa soltanto dopo l'accettazione dell'invito, l'archiviazione o rimozione di tutte le tue chat private e la tua conferma esplicita. Solo dopo il nuovo Ispettore potrà eliminare il tuo account.</p><form id="transferInspectorForm" class="inline-form"><label for="transferInspectorEmail">Nuovo indirizzo e-mail</label><input id="transferInspectorEmail" type="email" autocomplete="email" placeholder="nuovo.ispettore@email.it" required><button class="danger" type="submit">INVIA INVITO AL SUCCESSORE</button></form><p id="transferInspectorStatus" class="status" role="status">Nessun trasferimento in corso.</p><button type="button" id="completeInspectorTransfer" class="primary hidden">HO COMPLETATO TUTTE LE OPERAZIONI</button><button type="button" id="deleteOutgoingInspector" class="danger hidden">ELIMINA ACCOUNT DEL PRECEDENTE ISPETTORE</button></div>
             <h3>Personale registrato</h3><div id="personnelList" class="list"><p class="muted">Caricamento…</p></div>
           </div>
         </div>
@@ -125,6 +131,6 @@
   <footer>Accesso riservato · Comunicazioni Ispettore VVF</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/app.js?v=42"></script>
+  <script src="./assets/app.js?v=43"></script>
 </body>
 </html>
