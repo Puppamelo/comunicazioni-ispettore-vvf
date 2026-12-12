@@ -107,6 +107,20 @@
     location.reload();
   });
 
+  const applyTheme=theme=>{
+    document.documentElement.dataset.theme=theme;
+    const toggle=$("themeToggle");
+    if(toggle){toggle.textContent=theme==="dark"?"Tema chiaro":"Tema scuro";toggle.setAttribute("aria-label",theme==="dark"?"Attiva tema chiaro":"Attiva tema scuro");}
+  };
+  let savedTheme="light";
+  try{savedTheme=localStorage.getItem("comunicazioni-vvf-theme")==="dark"?"dark":"light";}catch{}
+  applyTheme(savedTheme);
+  $("themeToggle")?.addEventListener("click",()=>{
+    const next=document.documentElement.dataset.theme==="dark"?"light":"dark";
+    applyTheme(next);
+    try{localStorage.setItem("comunicazioni-vvf-theme",next);}catch{}
+  });
+
   $("resetPassword").addEventListener("click",async()=>{
     const email=$("email").value.trim();
     if(!email){say("loginStatus","Inserisci prima la tua e-mail.");return;}
