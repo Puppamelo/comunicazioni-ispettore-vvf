@@ -148,3 +148,14 @@ html[data-theme="dark"] .muted,html[data-theme="dark"] p,html[data-theme="dark"]
 
 .chat-search-tools label{cursor:pointer}
 .chat-search-tools input[type="checkbox"]{accent-color:var(--accent,#b3261e)}
+
+
+.group-management{padding:10px 14px;border-bottom:1px solid var(--border,#ddd);background:var(--panel,#fff)}
+.group-management summary{cursor:pointer;font-weight:650;padding:5px 0}
+.group-member-list{display:grid;gap:7px;margin:10px 0}
+.group-member-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 9px;border:1px solid var(--border,#ddd);border-radius:10px}
+.group-member-row span{flex:1;min-width:120px}
+.group-admin-controls{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border,#ddd)}
+.group-posting-setting{display:flex;align-items:center;gap:8px}
+.group-admin-controls .inline-form{display:flex;gap:8px;flex-wrap:wrap}
+.group-admin-controls select{flex:1;min-width:140px}
