@@ -64,3 +64,10 @@ main{max-width:1240px}
  .send-row{padding:10px;gap:7px}
  .send-row .primary{min-width:62px;padding:10px}
 }
+
+.chat-category{max-width:112px;min-width:0;border:1px solid #dce4ea;border-radius:8px;padding:7px 5px;background:#f7f9fa;color:#526477;font:inherit;font-size:11px}
+.unread-badge{flex:0 0 auto;min-width:21px;height:21px;padding:0 6px;border-radius:12px;background:#1d7b58;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+#conversationList .list-item{flex-wrap:wrap}
+#conversationList .list-item>.text-button{flex:1 1 100%;width:100%}
+#conversationList .list-item .chat-category{margin-left:auto}
+@media(max-width:760px){.chat-category{max-width:125px;font-size:12px;padding:8px}.unread-badge{margin-left:auto}}
