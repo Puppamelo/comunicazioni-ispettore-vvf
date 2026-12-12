@@ -12,6 +12,9 @@ Deno.serve(async(req:Request)=>{
   if(!auth)return json({error:"Accesso non autorizzato."},401);
   const caller=createClient(url,anon,{global:{headers:{Authorization:auth}}});
   const {data:{user},error:authError}=await caller.auth.getUser();
+  const {data:sessionActive,error:sessionCheckError}=await caller.rpc("is_active_user");
+  if(sessionCheckError||sessionActive!==true)return json({error:"Sessione revocata o non valida."},401);
+
   if(authError||!user)return json({error:"Sessione non valida."},401);
   const admin=createClient(url,service);
   const {data:profile,error:profileError}=await admin.from("profiles").select("is_active,account_deleted_at").eq("id",user.id).single();
