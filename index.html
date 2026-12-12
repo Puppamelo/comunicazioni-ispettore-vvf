@@ -7,7 +7,7 @@
   <meta name="description" content="Comunicazioni riservate dell'Ispettore VVF">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./assets/app.css?v=45">
+  <link rel="stylesheet" href="./assets/app.css?v=46">
   <title>Comunicazioni Ispettore VVF</title>
 </head>
 <body>
@@ -26,6 +26,19 @@
       </form>
       <button id="resetPassword" class="text-button">Password dimenticata?</button>
       <p id="loginStatus" class="status" role="status"></p>
+    </section>
+
+    <section id="passwordSetupView" class="panel login hidden">
+      <h1 id="passwordSetupTitle">Completa l'attivazione</h1>
+      <p id="passwordSetupDescription">L'indirizzo e-mail è stato verificato. Scegli ora la password personale per accedere all'applicazione.</p>
+      <form id="passwordSetupForm">
+        <label for="newAccountPassword">Nuova password</label>
+        <input id="newAccountPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <label for="confirmAccountPassword">Conferma nuova password</label>
+        <input id="confirmAccountPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <button class="primary" type="submit">Conferma e attiva account</button>
+      </form>
+      <p id="passwordSetupStatus" class="status" role="status"></p>
     </section>
 
     <section id="appView" class="hidden">
@@ -138,6 +151,6 @@
   <footer>Accesso riservato · Comunicazioni Ispettore VVF</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/app.js?v=45"></script>
+  <script src="./assets/app.js?v=46"></script>
 </body>
 </html>
