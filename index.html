@@ -65,9 +65,9 @@
               <div class="chat-heading"><strong id="chatTitle">Seleziona una conversazione</strong><small id="chatSubtitle">Messaggistica riservata VVF</small><small id="chatPresence">Stato presenza in attesa</small><small id="typingIndicator" class="typing-indicator" aria-live="polite"></small></div>
             </div>
             <button type="button" id="pinnedMessage" class="pinned-message hidden"><span>📌 Messaggio fissato</span><strong id="pinnedMessageText"></strong></button>
-            <div id="messageList" class="message-list"><div class="chat-empty"><span>💬</span><strong>Le tue conversazioni</strong><p>Seleziona una chat per visualizzare i messaggi.</p></div></div>
+            <div class="chat-search-tools"><input id="messageSearch" type="search" placeholder="Cerca in questa chat…" aria-label="Cerca messaggi, persone e date"><label><input id="mediaOnlyToggle" type="checkbox"> Solo allegati</label></div><div id="messageList" class="message-list"><div class="chat-empty"><span>💬</span><strong>Le tue conversazioni</strong><p>Seleziona una chat per visualizzare i messaggi.</p></div></div>
             <div id="replyPreview" class="reply-preview hidden"><div><small>Risposta a</small><strong id="replyPreviewText"></strong></div><button type="button" id="clearReply" aria-label="Annulla risposta">×</button></div>
-            <div id="attachmentPreview" class="attachment-preview hidden"></div><form id="sendMessage" class="send-row"><button type="button" id="attachFile" class="composer-tool" aria-label="Allega file">＋</button><input id="fileAttachment" type="file" accept="image/jpeg,image/png,application/pdf" hidden><button type="button" id="recordVoice" class="composer-tool" aria-label="Registra messaggio vocale">🎙</button><button type="button" id="cancelVoice" class="composer-tool hidden" aria-label="Annulla registrazione">×</button><input id="messageText" maxlength="4000" placeholder="Scrivi un messaggio…"><button class="primary" type="submit">Invia</button></form><p id="chatSendStatus" class="chat-send-status" role="status"></p>
+            <div id="attachmentPreview" class="attachment-preview hidden"></div><form id="sendMessage" class="send-row"><button type="button" id="attachFile" class="composer-tool" aria-label="Allega file">＋</button><input id="fileAttachment" type="file" accept="image/jpeg,image/png,application/pdf,audio/webm,audio/ogg,audio/mpeg,audio/mp4,audio/aac" multiple hidden><button type="button" id="recordVoice" class="composer-tool" aria-label="Registra messaggio vocale">🎙</button><button type="button" id="cancelVoice" class="composer-tool hidden" aria-label="Annulla registrazione">×</button><input id="messageText" maxlength="4000" placeholder="Scrivi un messaggio…"><button class="primary" type="submit">Invia</button></form><p id="chatSendStatus" class="chat-send-status" role="status"></p>
           </section>
         </div>
       </section>
@@ -115,6 +115,6 @@
   <footer>Accesso riservato · Comunicazioni Ispettore VVF</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/app.js?v=40"></script>
+  <script src="./assets/app.js?v=41"></script>
 </body>
 </html>
