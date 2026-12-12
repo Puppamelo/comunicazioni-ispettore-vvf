@@ -425,7 +425,7 @@
   async function loadMessages(){
     if(!activeConversation)return;
     const {data,error}=await sb.from("messages")
-      .select("id,body,reply_to_id,created_at,sender_id,sender_name_snapshot,attachment_path,attachment_name,attachment_mime,attachment_size,profiles(display_name,role,nome,cognome)")
+      .select("id,body,reply_to_id,created_at,sender_id,sender_name_snapshot,attachment_path,attachment_name,attachment_mime,attachment_size,is_forwarded,profiles(display_name,role,nome,cognome)")
       .eq("conversation_id",activeConversation.id)
       .order("created_at");
     const el=$("messageList");
@@ -458,9 +458,10 @@
         const matches=mine.filter(x=>x.emoji===emoji);
         return '<button type="button" class="reaction-chip '+(matches.some(x=>x.user_id===me)?"mine":"")+'" data-action="react" data-id="'+esc(m.id)+'" data-emoji="'+emoji+'" aria-pressed="'+matches.some(x=>x.user_id===me)+'">'+emoji+(matches.length?" "+matches.length:"")+'</button>';
       }).join("");
+      const forwarded=m.is_forwarded?'<small class="forwarded-label">↪ Inoltrato</small>':"";
       const attachment=m.attachment_path?'<div class="message-attachment" data-attachment="'+esc(m.id)+'"><span>Caricamento allegato…</span></div>':"";
       const body=m.body?'<div class="bubble-body">'+esc(m.body)+'</div>':"";
-      return '<div class="bubble '+(m.sender_id===me?"mine":"")+'" data-message-id="'+esc(m.id)+'">'+quote+body+attachment+'<small>'+esc(senderName)+' · '+new Date(m.created_at).toLocaleString("it-IT")+'</small><div class="reaction-row">'+reactionsHtml+'</div><div class="message-actions"><button type="button" class="message-action" data-action="reply" data-id="'+esc(m.id)+'">Rispondi</button><button type="button" class="message-action" data-action="pin" data-id="'+esc(m.id)+'">'+pinLabel+'</button><button type="button" class="message-action" data-action="save" data-id="'+esc(m.id)+'">'+saveLabel+'</button></div></div>';
+      return '<div class="bubble '+(m.sender_id===me?"mine":"")+'" data-message-id="'+esc(m.id)+'">'+forwarded+quote+body+attachment+'<small>'+esc(senderName)+' · '+new Date(m.created_at).toLocaleString("it-IT")+'</small><div class="reaction-row">'+reactionsHtml+'</div><div class="message-actions"><button type="button" class="message-action" data-action="reply" data-id="'+esc(m.id)+'">Rispondi</button><button type="button" class="message-action" data-action="pin" data-id="'+esc(m.id)+'">'+pinLabel+'</button><button type="button" class="message-action" data-action="save" data-id="'+esc(m.id)+'">'+saveLabel+'</button><button type="button" class="message-action" data-action="forward" data-id="'+esc(m.id)+'">Inoltra</button></div></div>';
     }).join("");
     filterVisibleMessages();
     for(const m of data||[]){
@@ -508,6 +509,47 @@
       if(exists)savedMessageIds.delete(messageId);else savedMessageIds.add(messageId);
       button.textContent=exists?"Salva":"Rimuovi dai salvati";
       filterVisibleMessages();
+    }));
+    el.querySelectorAll("[data-action='forward']").forEach(button=>button.addEventListener("click",async()=>{
+      const message=byId.get(button.dataset.id);if(!message)return;
+      const bubble=button.closest(".bubble");
+      const oldBox=bubble.querySelector(".forward-box");
+      if(oldBox){oldBox.remove();return;}
+      const box=document.createElement("div");box.className="forward-box";
+      const select=document.createElement("select");select.setAttribute("aria-label","Destinazione inoltro");
+      select.innerHTML='<option value="">Caricamento conversazioni…</option>';
+      const send=document.createElement("button");send.type="button";send.className="message-action";send.textContent="Conferma inoltro";
+      const cancel=document.createElement("button");cancel.type="button";cancel.className="message-action";cancel.textContent="Annulla";
+      box.append(select,send,cancel);bubble.append(box);
+      cancel.onclick=()=>box.remove();
+      const {data:mine,error:mineError}=await sb.from("conversation_members")
+        .select("conversation_id,conversations(id,title,kind)").eq("user_id",me);
+      if(mineError){select.innerHTML='<option value="">Elenco non disponibile</option>';say("chatSendStatus","Impossibile caricare le destinazioni: "+mineError.message);return;}
+      const destinations=(mine||[]).map(x=>x.conversations).filter(x=>x&&x.id!==activeConversation.id);
+      select.innerHTML="";
+      destinations.forEach(c=>{const option=document.createElement("option");option.value=c.id;option.textContent=(c.kind==="group"?"Gruppo · ":"Chat · ")+(c.title||"Conversazione");select.append(option);});
+      if(!destinations.length){select.innerHTML='<option value="">Nessun altra conversazione disponibile</option>';send.disabled=true;return;}
+      send.onclick=async()=>{
+        const target=destinations.find(x=>x.id===select.value);if(!target)return;
+        send.disabled=true;send.textContent="Invio…";
+        let attachmentPath=null;
+        if(message.attachment_path){
+          const {data:file,error:downloadError}=await sb.storage.from("chat-allegati").download(message.attachment_path);
+          if(downloadError||!file){send.disabled=false;send.textContent="Conferma inoltro";say("chatSendStatus","Download allegato non riuscito: "+(downloadError?.message||"file non disponibile"));return;}
+          const safe=(message.attachment_name||"allegato").replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100);
+          attachmentPath=target.id+"/"+me+"/"+crypto.randomUUID()+"-"+safe;
+          const {error:uploadError}=await sb.storage.from("chat-allegati").upload(attachmentPath,file,{upsert:false,contentType:message.attachment_mime||file.type});
+          if(uploadError){send.disabled=false;send.textContent="Conferma inoltro";say("chatSendStatus","Copia allegato non riuscita: "+uploadError.message);return;}
+        }
+        const payload={conversation_id:target.id,body:message.body||"",sender_id:me,is_forwarded:true};
+        if(attachmentPath){payload.attachment_path=attachmentPath;payload.attachment_name=message.attachment_name;payload.attachment_mime=message.attachment_mime;payload.attachment_size=message.attachment_size;}
+        const {error:insertError}=await sb.from("messages").insert(payload);
+        if(insertError){
+          if(attachmentPath)await sb.storage.from("chat-allegati").remove([attachmentPath]);
+          send.disabled=false;send.textContent="Conferma inoltro";say("chatSendStatus","Inoltro non riuscito: "+insertError.message);return;
+        }
+        box.remove();say("chatSendStatus","Messaggio inoltrato.");await loadConversations();
+      };
     }));
     el.querySelectorAll("[data-action='pin']").forEach(button=>button.addEventListener("click",async()=>{
       const messageId=button.dataset.id;
