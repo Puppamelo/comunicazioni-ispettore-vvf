@@ -129,3 +129,9 @@ html[data-theme="dark"] .chat-category,html[data-theme="dark"] .composer-tool{ba
 html[data-theme="dark"] .chat-file-link{background:#304554;color:#d9ecfb}
 html[data-theme="dark"] .chat-send-status,html[data-theme="dark"] .attachment-preview{background:#1b2935;color:#c3d1db}
 html[data-theme="dark"] .muted,html[data-theme="dark"] p,html[data-theme="dark"] .list-item small{color:#aab9c5}
+
+.audio-player{display:flex;align-items:center;gap:7px;max-width:100%}
+.audio-player audio{min-width:0;max-width:calc(100% - 58px)}
+.audio-speed{width:52px;padding:5px 3px;border:1px solid #d5e0e7;border-radius:8px;background:#fff;color:#29475e;font-size:11px}
+.attachment-local-preview{margin-top:7px;max-height:150px}
+#attachmentPreview audio{display:block;width:min(100%,300px);margin-top:7px}
