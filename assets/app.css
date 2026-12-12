@@ -102,3 +102,5 @@ main{max-width:1240px}
 .attachment-preview{padding:8px 14px;background:#e8f0f6;color:#34546c;font-size:12px;border-top:1px solid #d9e3ea;overflow-wrap:anywhere}
 .chat-send-status{min-height:16px;margin:0;padding:0 16px 5px;background:#fff;font-size:11px;color:#667789}
 @media(max-width:760px){.composer-tool{width:38px;height:38px;flex-basis:38px;font-size:20px}.send-row{gap:5px}}
+
+.typing-indicator{color:#1d7b58!important;font-weight:650;min-height:0;font-size:11px!important}.chat-heading small:empty{display:none}
