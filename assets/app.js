@@ -18,6 +18,81 @@
     if (session) await enter();
   }
 
+  async function loadCandidateTransferPanel(){
+    const {data,error}=await sb.rpc("get_my_inspector_transfer");
+    if(error){say("candidateTransferStatus","Impossibile verificare l'invito: "+error.message);return;}
+    const transfer=(data||[]).find(x=>x.is_incoming);
+    const button=$("acceptInspectorTransfer");
+    if(!transfer){say("candidateTransferStatus","Non risulta un invito valido associato a questo account.");button.disabled=true;return;}
+    if(transfer.status==="invited"){
+      say("candidateTransferStatus","Invito ricevuto da "+transfer.outgoing_email+". Accetta per confermare la disponibilità.");
+      button.disabled=false;
+    }else if(transfer.status==="accepted"){
+      say("candidateTransferStatus","Invito accettato. Attendi che l'Ispettore uscente completi le operazioni sulle proprie chat private.");
+      button.disabled=true;button.textContent="INVITO ACCETTATO";
+    }else{
+      say("candidateTransferStatus","Stato invito: "+transfer.status);
+      button.disabled=true;
+    }
+    button.onclick=async()=>{
+      button.disabled=true;
+      const {error:acceptError}=await sb.rpc("accept_inspector_transfer");
+      if(acceptError){button.disabled=false;say("candidateTransferStatus","Accettazione non riuscita: "+acceptError.message);return;}
+      button.textContent="INVITO ACCETTATO";
+      say("candidateTransferStatus","Accettazione registrata. Il tuo account non ha accesso alle chat private dell'Ispettore uscente. Attendi il completamento del passaggio.");
+    };
+  }
+
+  async function loadInspectorTransferPanel(){
+    const {data,error}=await sb.rpc("get_my_inspector_transfer");
+    const status=$("transferInspectorStatus");
+    const complete=$("completeInspectorTransfer");
+    const remove=$("deleteOutgoingInspector");
+    if(!status||!complete||!remove)return;
+    complete.classList.add("hidden");remove.classList.add("hidden");
+    if(error){status.textContent="Verifica trasferimento non riuscita: "+error.message;return;}
+    const transfer=(data||[])[0];
+    if(!transfer){status.textContent="Nessun trasferimento in corso.";return;}
+    if(transfer.is_outgoing){
+      if(transfer.status==="invited"){
+        status.textContent="Invito inviato a "+transfer.incoming_email+". In attesa dell'accettazione. Il tuo account resta attivo.";
+      }else if(transfer.status==="accepted"){
+        status.textContent="Il successore ha accettato. Chat private ancora da archiviare o rimuovere: "+transfer.pending_private_chats+". Il tuo account resta attivo.";
+        complete.classList.remove("hidden");
+        complete.disabled=Number(transfer.pending_private_chats)>0;
+        complete.textContent=Number(transfer.pending_private_chats)>0?"ARCHIVIA PRIMA LE CHAT PRIVATE":"HO COMPLETATO TUTTE LE OPERAZIONI";
+      }else if(transfer.status==="completed"){
+        status.textContent="Passaggio completato. Il tuo account resta attivo finché il nuovo Ispettore non decide di eliminarlo.";
+      }else status.textContent="Stato trasferimento: "+transfer.status;
+    }else if(transfer.is_incoming){
+      if(transfer.status==="completed"){
+        status.textContent="Sei il nuovo Ispettore. Le conversazioni private del predecessore non sono state trasferite.";
+        if(transfer.outgoing_user_id)remove.classList.remove("hidden");
+      }else{
+        status.textContent=transfer.status==="accepted"?"Hai accettato l'invito. In attesa del completamento da parte dell'Ispettore uscente.":"Invito non ancora accettato.";
+      }
+    }
+    complete.onclick=async()=>{
+      if(!confirm("Confermi di aver archiviato o rimosso tutte le chat private? Questa conferma sblocca il passaggio al nuovo Ispettore."))return;
+      complete.disabled=true;
+      const {error:completeError}=await sb.rpc("complete_inspector_transfer");
+      complete.disabled=false;
+      if(completeError){status.textContent="Passaggio non completato: "+completeError.message;await loadInspectorTransferPanel();return;}
+      status.textContent="Passaggio completato. Il nuovo Ispettore può ora assumere l'incarico. Il tuo account non è stato eliminato.";
+      await loadInspectorTransferPanel();
+    };
+    remove.onclick=async()=>{
+      if(!transfer.outgoing_user_id||!confirm("Confermi l'eliminazione definitiva dell'account del precedente Ispettore? Le sue chat private non saranno trasferite. I messaggi storici resteranno senza accesso al vecchio account."))return;
+      remove.disabled=true;
+      const {data:result,error:deleteError}=await sb.functions.invoke("admin-delete-user",{body:{user_id:transfer.outgoing_user_id}});
+      remove.disabled=false;
+      if(deleteError||result?.error){status.textContent="Eliminazione non riuscita: "+(result?.error||deleteError?.message||"errore");return;}
+      status.textContent="Account precedente eliminato.";
+      remove.classList.add("hidden");
+      await loadPersonnel();
+    };
+  }
+
   async function enter() {
     const {data:{user}} = await sb.auth.getUser();
     if (!user) return;
@@ -28,6 +103,18 @@
       return;
     }
     profile = {...data,id:user.id};
+    if(profile.role==="ispettore_designato"){
+      $("loginView").classList.add("hidden");
+      $("appView").classList.remove("hidden");
+      $("logout").classList.remove("hidden");
+      $("welcomeTitle").textContent="Invito a Ispettore";
+      $("roleChip").textContent="ISPETTORE DESIGNATO";
+      ["profileDetailsPanel","appTabs","messagesPane","officialPane","adminPane","filesPane"].forEach(id=>$(id)?.classList.add("hidden"));
+      $("inspectorCandidatePanel")?.classList.remove("hidden");
+      await loadCandidateTransferPanel();
+      return;
+    }
+    $("inspectorCandidatePanel")?.classList.add("hidden");
     const viceOption = $("personRole")?.querySelector('option[value="vice_ispettore"]');
     if (viceOption) viceOption.disabled = profile.role !== "ispettore";
     if (isManager(profile.role) && (!profile.nome || profile.nome.trim().toLowerCase() === "ispettore")) {
@@ -49,7 +136,7 @@
     $("logout").classList.remove("hidden");
     const nomeDiBattesimo = (profile.nome || profile.display_name || "").trim().split(/\s+/)[0];
     $("welcomeTitle").textContent = nomeDiBattesimo && nomeDiBattesimo.toLowerCase() !== "ispettore" ? `Ciao, ${nomeDiBattesimo}` : "Ciao";
-    $("roleChip").textContent = profile.role === "ispettore" ? "ISPETTORE" : profile.role === "vice_ispettore" ? "VICE ISPETTORE" : "COMANDANTE";
+    $("roleChip").textContent = profile.role === "ispettore" ? "ISPETTORE" : profile.role === "vice_ispettore" ? "VICE ISPETTORE" : profile.role === "ispettore_designato" ? "ISPETTORE DESIGNATO" : "COMANDANTE";
     $("officialForm").classList.toggle("hidden",!isManager(profile.role));
     $("adminTab").classList.toggle("hidden",!isManager(profile.role));
     $("adminTab").setAttribute("aria-hidden",String(!isManager(profile.role)));
@@ -65,6 +152,7 @@
     await Promise.allSettled(startupTasks);
     if ($("myProfileForm")) { $("myProfileNome").value=profile.nome||""; $("myProfileCognome").value=profile.cognome||""; $("myProfileCellulare").value=profile.cellulare||""; $("myProfileEmail").value=profile.email||""; }
     if(isManager(profile.role)) await loadAdminPanel();
+    if(profile.role==="ispettore") await loadInspectorTransferPanel();
   }
 
   $("loginForm").addEventListener("submit",async e=>{
@@ -1215,7 +1303,7 @@
       row.className="list-item";
       const label=document.createElement("span");
       const nome=[p.nome,p.cognome].filter(Boolean).join(" ")||p.display_name||p.email||"Utente";
-      label.innerHTML="<strong>"+esc(nome)+"</strong><small>"+esc(p.email||"")+" · "+esc(p.cellulare||"Cellulare non inserito")+" · "+esc(assigned.get(p.id)||"Non assegnato")+" · "+esc(p.role==="vice_ispettore"?"Vice Ispettore":p.role==="ispettore"?"Ispettore":"Comandante")+" · "+(p.is_active?"ATTIVO":"DISATTIVATO")+"</small>";
+      label.innerHTML="<strong>"+esc(nome)+"</strong><small>"+esc(p.email||"")+" · "+esc(p.cellulare||"Cellulare non inserito")+" · "+esc(assigned.get(p.id)||"Non assegnato")+" · "+esc(p.role==="vice_ispettore"?"Vice Ispettore":p.role==="ispettore"?"Ispettore":p.role==="ispettore_designato"?"Ispettore designato":"Comandante")+" · "+(p.is_active?"ATTIVO":"DISATTIVATO")+"</small>";
       row.append(label);
       // Modifica dati e ruolo: disponibile solo nel pannello dei profili amministrativi.
       if((p.role==="comandante" || p.role==="vice_ispettore") && p.is_active){
@@ -1306,11 +1394,21 @@
     }
   }
 
-  // Il vecchio trasferimento basato sulla promozione di un Vice è stato rimosso.
-  // Il nuovo flusso richiede invito via nuova e-mail e accettazione prima della successione.
-  $("transferInspectorForm")?.addEventListener("submit",e=>{
+  $("transferInspectorForm")?.addEventListener("submit",async e=>{
     e.preventDefault();
-    say("transferInspectorStatus","Trasferimento non ancora attivo: prima va configurato il nuovo flusso sicuro di invito e accettazione. Nessuna modifica è stata effettuata.");
+    if(profile?.role!=="ispettore"){say("transferInspectorStatus","Solo l'Ispettore in carica può invitare il successore.");return;}
+    const email=$("transferInspectorEmail").value.trim();
+    const button=$("transferInspectorForm").querySelector('button[type="submit"]');
+    button.disabled=true;say("transferInspectorStatus","Invio invito al successore…");
+    const {data,error}=await sb.functions.invoke("admin-create-user",{body:{
+      nome:"Nuovo Ispettore",cognome:"Designato",cellulare:"",email,role:"ispettore_designato"
+    }});
+    button.disabled=false;
+    if(error||data?.error){say("transferInspectorStatus","Invito non riuscito: "+(data?.error||error?.message||"errore"));return;}
+    $("transferInspectorForm").reset();
+    say("transferInspectorStatus","Invito inviato a "+email+". Il tuo account resta attivo fino alla conferma finale.");
+    await loadInspectorTransferPanel();
+    await loadPersonnel();
   });
 
   $("personnelForm").addEventListener("submit",async e=>{
