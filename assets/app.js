@@ -165,7 +165,7 @@
         await loadConversations();
       });
       row.append(open);
-      if(normalizedRole(profile?.role)==="ispettore") row.append(archive,del);
+      if(isManager(profile?.role)) row.append(archive,del);
       el.append(row);
     });
     if(!rows.length){const p=document.createElement("p");p.className="muted";p.textContent=showArchivedChats?"Nessuna chat archiviata.":"Nessuna conversazione disponibile.";el.append(p);}
