@@ -162,6 +162,7 @@
     const unreadCounts=await Promise.all(rows.map(async x=>{
       const {count,error:countError}=await sb.from("messages").select("id",{count:"exact",head:true})
         .eq("conversation_id",x.conversation_id)
+        .neq("sender_id",me)
         .gt("created_at",x.last_read_at||"1970-01-01T00:00:00.000Z");
       return [x.conversation_id,countError?0:(count||0)];
     }));
