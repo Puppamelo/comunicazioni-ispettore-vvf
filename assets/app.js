@@ -24,7 +24,7 @@
       say("loginStatus","Account non attivo o profilo non configurato. Contatta l'amministratore.");
       return;
     }
-    profile = data;
+    profile = {...data,id:user.id};
     const viceOption = $("personRole")?.querySelector('option[value="vice_ispettore"]');
     if (viceOption) viceOption.disabled = profile.role !== "ispettore";
     if (isManager(profile.role) && (!profile.nome || profile.nome.trim().toLowerCase() === "ispettore")) {
