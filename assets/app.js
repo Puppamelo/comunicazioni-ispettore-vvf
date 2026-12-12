@@ -323,7 +323,7 @@
   async function loadMessages(){
     if(!activeConversation)return;
     const {data,error}=await sb.from("messages")
-      .select("id,body,reply_to_id,created_at,sender_id,attachment_path,attachment_name,attachment_mime,attachment_size,profiles(display_name,role,nome,cognome)")
+      .select("id,body,reply_to_id,created_at,sender_id,sender_name_snapshot,attachment_path,attachment_name,attachment_mime,attachment_size,profiles(display_name,role,nome,cognome)")
       .eq("conversation_id",activeConversation.id)
       .order("created_at");
     const el=$("messageList");
@@ -342,7 +342,7 @@
     const emojiSet=["👍","❤️","😂","😮","🙏","🔥"];
     el.innerHTML=(data||[]).map(m=>{
       const sender=m.profiles||{};
-      const senderName=sender.role==="ispettore"?"Ispettore":sender.role==="vice_ispettore"?"Vice Ispettore":([sender.nome,sender.cognome].filter(Boolean).join(" ")||sender.display_name||"Utente");
+      const senderName=sender.role==="ispettore"?"Ispettore":sender.role==="vice_ispettore"?"Vice Ispettore":([sender.nome,sender.cognome].filter(Boolean).join(" ")||sender.display_name||m.sender_name_snapshot||"Utente");
       const parent=m.reply_to_id?byId.get(m.reply_to_id):null;
       const quote=parent?'<div class="reply-quote">'+esc(parent.body.slice(0,180))+'</div>':"";
       const pinLabel=pinnedMessageId===m.id?"Rimuovi fissaggio":"Fissa in alto";
