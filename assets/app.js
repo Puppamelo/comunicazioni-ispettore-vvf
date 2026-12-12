@@ -132,13 +132,24 @@
   async function loadConversations(){
     const me=(await sb.auth.getUser()).data.user.id;
     const {data,error}=await sb.from("conversation_members")
-      .select("conversation_id,archived_at,conversations(id,title,kind,updated_at,archived_at)")
+      .select("conversation_id,archived_at,category,last_read_at,conversations(id,title,kind,updated_at,archived_at)")
       .eq("user_id",me);
     const el=$("conversationList");
     if(error){el.textContent=error.message;return;}
     el.innerHTML="";
     const rows=(data||[]).filter(x=>!!x.archived_at===showArchivedChats)
-      .sort((a,b)=>new Date(b.conversations?.updated_at||0)-new Date(a.conversations?.updated_at||0));
+      .sort((a,b)=>{
+        const rank={favorite:0,normal:1,silent:2};
+        const categoryOrder=(rank[a.category]??1)-(rank[b.category]??1);
+        return categoryOrder || new Date(b.conversations?.updated_at||0)-new Date(a.conversations?.updated_at||0);
+      });
+    const unreadCounts=await Promise.all(rows.map(async x=>{
+      const {count,error:countError}=await sb.from("messages").select("id",{count:"exact",head:true})
+        .eq("conversation_id",x.conversation_id)
+        .gt("created_at",x.last_read_at||"1970-01-01T00:00:00.000Z");
+      return [x.conversation_id,countError?0:(count||0)];
+    }));
+    const unreadByChat=new Map(unreadCounts);
     const toggle=document.createElement("button");
     toggle.className="secondary";
     toggle.textContent=showArchivedChats?"← Chat attive":"Archiviate";
@@ -164,7 +175,30 @@
         if(error){alert("Cancellazione non riuscita: "+error.message);return;}
         await loadConversations();
       });
-      row.append(open);
+      const unread=unreadByChat.get(c.id)||0;
+      if(unread>0){
+        const badge=document.createElement("span");
+        badge.className="unread-badge";
+        badge.textContent=unread>99?"99+":String(unread);
+        badge.setAttribute("aria-label",unread+" messaggi non letti");
+        row.append(badge);
+      }
+      const category=document.createElement("select");
+      category.className="chat-category";
+      category.setAttribute("aria-label","Categoria conversazione");
+      [["favorite","Preferite"],["normal","Normali"],["silent","Silenziose"]].forEach(([value,label])=>{
+        const option=document.createElement("option");option.value=value;option.textContent=label;category.append(option);
+      });
+      category.value=x.category||"normal";
+      category.addEventListener("change",async()=>{
+        category.disabled=true;
+        const {error}=await sb.from("conversation_members").update({category:category.value})
+          .eq("conversation_id",c.id).eq("user_id",me);
+        category.disabled=false;
+        if(error){alert("Non è stato possibile aggiornare la categoria: "+error.message);category.value=x.category||"normal";return;}
+        await loadConversations();
+      });
+      row.append(open,category);
       if(isManager(profile?.role)) row.append(archive,del);
       el.append(row);
     });
@@ -173,13 +207,24 @@
 
   $("conversationSearch")?.addEventListener("input",e=>{ const q=e.target.value.trim().toLocaleLowerCase("it"); document.querySelectorAll("#conversationList .list-item").forEach(row=>{row.classList.toggle("hidden",!row.dataset.search?.includes(q));}); });
 
+  async function markConversationRead(c){
+    if(!c||!profile)return;
+    const me=(await sb.auth.getUser()).data.user.id;
+    const {error}=await sb.from("conversation_members")
+      .update({last_read_at:new Date().toISOString()})
+      .eq("conversation_id",c.id).eq("user_id",me);
+    if(error)console.warn("Aggiornamento lettura chat non riuscito:",error.message);
+  }
+
   async function openChat(c){
     activeConversation=c;
     $("sendMessage").classList.toggle("hidden",!!c.archived_at);
     $("chatPanel").classList.remove("hidden");
     $("messengerLayout")?.classList.toggle("mobile-chat-open",window.matchMedia("(max-width: 760px)").matches);
     $("chatTitle").textContent=c.title||"Conversazione";
+    await markConversationRead(c);
     await loadMessages();
+    await loadConversations();
 
     if(channel)await sb.removeChannel(channel);
 
@@ -189,7 +234,7 @@
         schema:"public",
         table:"messages",
         filter:`conversation_id=eq.${c.id}`
-      },loadMessages)
+      },async()=>{await loadMessages();await markConversationRead(c);await loadConversations();})
       .subscribe();
   }
 
@@ -237,6 +282,8 @@
     if(error){alert(error.message);return;}
     $("messageText").value="";
     await loadMessages();
+    await markConversationRead(activeConversation);
+    await loadConversations();
   });
 
   // NUOVE CHAT: privata tramite Corpo oppure gruppo generale con tutto il personale.
