@@ -1609,33 +1609,22 @@
         editor.append(summary,form);
         row.append(editor);
       }
-      // Rimozione operativa: blocca l'accesso e conserva lo storico dei messaggi.
+      // Disattivazione e riattivazione atomiche, con revoca delle sessioni e pulizia delle appartenenze.
       if(p.role==="comandante" && p.id!==currentUserId){
         const removeBtn=document.createElement("button");
         removeBtn.className="secondary";
-        removeBtn.textContent=p.account_deleted_at?"ACCOUNT ELIMINATO":(p.is_active?"Disattiva":"Riattiva");
-        removeBtn.disabled=!!p.account_deleted_at;
+        removeBtn.textContent=p.is_active?"Disattiva":"Riattiva";
         removeBtn.addEventListener("click",async()=>{
-          if(!p.is_active){
-            if(!confirm("Riattivare l'account di "+nome+"? Non verranno ripristinati automaticamente Corpo e chat precedenti."))return;
-            const {error}=await sb.from("profiles").update({is_active:true}).eq("id",p.id);
-            if(error){alert("Riattivazione non riuscita: "+error.message);return;}
-            await loadPersonnel();await loadCorpi();return;
-          }
-          if(!confirm("Rimuovere "+nome+" dall'organico? L'accesso verrà disattivato, l'assegnazione al Corpo e l'accesso alle chat attive saranno rimossi. I messaggi storici resteranno conservati."))return;
-          const {data:members,error:membersError}=await sb.from("conversation_members").select("conversation_id").eq("user_id",p.id);
-          if(membersError){alert("Impossibile verificare le chat: "+membersError.message);return;}
-          const conversationIds=(members||[]).map(x=>x.conversation_id);
-          if(conversationIds.length){
-            const {error:archiveError}=await sb.from("conversations").update({archived_at:new Date().toISOString(),archived_for:p.id}).in("id",conversationIds).eq("kind","direct");
-            if(archiveError){alert("Impossibile archiviare le chat: "+archiveError.message);return;}
-            const {error:memberError}=await sb.from("conversation_members").delete().eq("user_id",p.id);
-            if(memberError){alert("Impossibile revocare l'accesso alle chat: "+memberError.message);return;}
-          }
-          const {error:mapError}=await sb.from("profile_corpi").delete().eq("profile_id",p.id);
-          if(mapError){alert("Impossibile rimuovere l'assegnazione al Corpo: "+mapError.message);return;}
-          const {error}=await sb.from("profiles").update({is_active:false}).eq("id",p.id);
-          if(error){alert("Rimozione non riuscita: "+error.message);return;}
+          const nextActive=!p.is_active;
+          const promptText=nextActive
+            ? "Riattivare l'account di "+nome+"? Dovrà effettuare un nuovo accesso. Corpo e chat precedenti non verranno ripristinati."
+            : "Disattivare "+nome+"? Le chat private con Ispettore/Vice saranno rese inaccessibili a entrambi. Le altre chat verranno rimosse dal suo elenco, i messaggi resteranno nello storico degli altri partecipanti e l'assegnazione al Corpo verrà rimossa.";
+          if(!confirm(promptText))return;
+          removeBtn.disabled=true;
+          const {error}=await sb.rpc("admin_set_commander_active",{p_user_id:p.id,p_active:nextActive});
+          removeBtn.disabled=false;
+          if(error){alert((nextActive?"Riattivazione":"Disattivazione")+" non riuscita: "+error.message);return;}
+          alert(nextActive?"Account riattivato. Il Comandante dovrà effettuare un nuovo accesso.":"Account disattivato. Sessioni revocate e appartenenze aggiornate.");
           await Promise.all([loadPersonnel(),loadCorpi(),loadAdminStats(),loadConversations()]);
         });
         row.append(removeBtn);
