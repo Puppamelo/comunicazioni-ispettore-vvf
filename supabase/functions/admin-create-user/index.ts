@@ -21,6 +21,9 @@ Deno.serve(async (req: Request) => {
 
   const caller = createClient(url, anon, { global: { headers: { Authorization: authHeader } } });
   const { data: { user }, error: authError } = await caller.auth.getUser();
+  const {data:sessionActive,error:sessionCheckError}=await caller.rpc("is_active_user");
+  if(sessionCheckError||sessionActive!==true)return json({error:"Sessione revocata o non valida."},401);
+
   if (authError || !user) return json({ error: "Sessione non valida." }, 401);
 
   const admin = createClient(url, service);
