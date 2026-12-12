@@ -112,3 +112,20 @@ main{max-width:1240px}
 .group-create-form input,.group-create-form textarea,.group-create-form select{width:100%;border:1px solid #cfd8e1;border-radius:9px;padding:9px;font:inherit;font-size:13px;background:#fff;color:#172536}
 .group-create-form select[multiple]{min-height:110px}
 .chat-heading small{display:block}
+
+.topbar-actions{display:flex;align-items:center;gap:8px}
+html[data-theme="dark"]{color-scheme:dark;background:#101820;color:#e5edf3}
+html[data-theme="dark"] body{background:#101820;color:#e5edf3}
+html[data-theme="dark"] .panel,html[data-theme="dark"] .messenger-sidebar,html[data-theme="dark"] .chat-head,html[data-theme="dark"] .send-row,html[data-theme="dark"] .reply-preview,html[data-theme="dark"] .pinned-message{background:#1b2935;color:#e5edf3;border-color:#344654}
+html[data-theme="dark"] .messenger-layout{background:#1b2935}
+html[data-theme="dark"] .messenger-sidebar{border-color:#344654}
+html[data-theme="dark"] .list-item,html[data-theme="dark"] .new-chat-tools,html[data-theme="dark"] .corpo-card,html[data-theme="dark"] .stat-card{background:#223442;color:#e5edf3;border-color:#3a4d5b}
+html[data-theme="dark"] input,html[data-theme="dark"] textarea,html[data-theme="dark"] select{background:#15232e;color:#e5edf3;border-color:#465a68}
+html[data-theme="dark"] .message-list{background-color:#14212b;background-image:radial-gradient(#344653 0.65px,transparent 0.65px)}
+html[data-theme="dark"] .bubble{background:#2a3b49;color:#e5edf3}
+html[data-theme="dark"] .bubble.mine{background:#24513d;color:#e5edf3}
+html[data-theme="dark"] .reply-quote{background:#253947;color:#e5edf3}
+html[data-theme="dark"] .chat-category,html[data-theme="dark"] .composer-tool{background:#304554;color:#e5edf3;border-color:#465b68}
+html[data-theme="dark"] .chat-file-link{background:#304554;color:#d9ecfb}
+html[data-theme="dark"] .chat-send-status,html[data-theme="dark"] .attachment-preview{background:#1b2935;color:#c3d1db}
+html[data-theme="dark"] .muted,html[data-theme="dark"] p,html[data-theme="dark"] .list-item small{color:#aab9c5}
