@@ -249,7 +249,6 @@
       say("loginStatus","Sessione non valida o revocata. Accedi nuovamente.");
       return;
     }
-    if (!user) return;
     const {data,error} = await sb.from("profiles").select("display_name,nome,cognome,cellulare,email,role,is_active,account_deleted_at").eq("id",user.id).single();
     if (error || !data || !data.is_active) {
       await sb.auth.signOut();
@@ -269,6 +268,7 @@
       return;
     }
     $("inspectorCandidatePanel")?.classList.add("hidden");
+    await loadPushPreferences();
     const viceOption = $("personRole")?.querySelector('option[value="vice_ispettore"]');
     if (viceOption) viceOption.disabled = profile.role !== "ispettore";
     if (isManager(profile.role) && (!profile.nome || profile.nome.trim().toLowerCase() === "ispettore")) {
