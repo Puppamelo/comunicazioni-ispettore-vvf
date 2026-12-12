@@ -62,7 +62,7 @@
             <button type="button" id="pinnedMessage" class="pinned-message hidden"><span>📌 Messaggio fissato</span><strong id="pinnedMessageText"></strong></button>
             <div id="messageList" class="message-list"><div class="chat-empty"><span>💬</span><strong>Le tue conversazioni</strong><p>Seleziona una chat per visualizzare i messaggi.</p></div></div>
             <div id="replyPreview" class="reply-preview hidden"><div><small>Risposta a</small><strong id="replyPreviewText"></strong></div><button type="button" id="clearReply" aria-label="Annulla risposta">×</button></div>
-            <form id="sendMessage" class="send-row"><input id="messageText" maxlength="4000" placeholder="Scrivi un messaggio…" required><button class="primary">Invia</button></form>
+            <div id="attachmentPreview" class="attachment-preview hidden"></div><form id="sendMessage" class="send-row"><button type="button" id="attachFile" class="composer-tool" aria-label="Allega file">＋</button><input id="fileAttachment" type="file" accept="image/jpeg,image/png,application/pdf" hidden><button type="button" id="recordVoice" class="composer-tool" aria-label="Registra messaggio vocale">🎙</button><input id="messageText" maxlength="4000" placeholder="Scrivi un messaggio…"><button class="primary" type="submit">Invia</button></form><p id="chatSendStatus" class="chat-send-status" role="status"></p>
           </section>
         </div>
       </section>
