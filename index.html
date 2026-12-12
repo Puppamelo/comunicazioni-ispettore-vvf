@@ -7,7 +7,7 @@
   <meta name="description" content="Comunicazioni riservate dell'Ispettore VVF">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./assets/app.css?v=16">
+  <link rel="stylesheet" href="./assets/app.css?v=17">
   <title>Comunicazioni Ispettore VVF</title>
 </head>
 <body>
@@ -59,7 +59,9 @@
               <div class="chat-avatar" aria-hidden="true">💬</div>
               <div class="chat-heading"><strong id="chatTitle">Seleziona una conversazione</strong><small>Messaggistica riservata VVF</small></div>
             </div>
+            <button type="button" id="pinnedMessage" class="pinned-message hidden"><span>📌 Messaggio fissato</span><strong id="pinnedMessageText"></strong></button>
             <div id="messageList" class="message-list"><div class="chat-empty"><span>💬</span><strong>Le tue conversazioni</strong><p>Seleziona una chat per visualizzare i messaggi.</p></div></div>
+            <div id="replyPreview" class="reply-preview hidden"><div><small>Risposta a</small><strong id="replyPreviewText"></strong></div><button type="button" id="clearReply" aria-label="Annulla risposta">×</button></div>
             <form id="sendMessage" class="send-row"><input id="messageText" maxlength="4000" placeholder="Scrivi un messaggio…" required><button class="primary">Invia</button></form>
           </section>
         </div>
@@ -108,6 +110,6 @@
   <footer>Accesso riservato · Comunicazioni Ispettore VVF</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/app.js?v=28"></script>
+  <script src="./assets/app.js?v=29"></script>
 </body>
 </html>
