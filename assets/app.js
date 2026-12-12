@@ -680,7 +680,7 @@
     const myUserId=(await sb.auth.getUser()).data.user.id;
     const presenceLabel=$("chatPresence");
     const typingLabel=$("typingIndicator");
-    channel=sb.channel("chat-"+c.id,{config:{presence:{key:myUserId}}})
+    channel=sb.channel("chat-"+c.id,{config:{private:true,presence:{key:myUserId}}})
       .on("postgres_changes",{
         event:"INSERT",
         schema:"public",
