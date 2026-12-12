@@ -84,8 +84,10 @@ Deno.serve(async (req: Request) => {
   const nome = (body.nome || "").trim();
   const cognome = (body.cognome || "").trim();
   const cellulare = (body.cellulare || "").trim();
+  const password = body.password || "";
   if (!nome || !cognome || !cellulare || !["comandante", "vice_ispettore"].includes(role))
     return json({ error: "Compila nome, cognome, cellulare, e-mail e ruolo valido." }, 400);
+  if (password.length < 8) return json({ error: "La password iniziale deve contenere almeno 8 caratteri." }, 400);
   if (role === "vice_ispettore" && actor.role !== "ispettore")
     return json({ error: "Solo l'Ispettore può nominare un Vice Ispettore." }, 403);
 
@@ -95,6 +97,9 @@ Deno.serve(async (req: Request) => {
   });
   if (inviteError || !invited.user) return json({ error: inviteError?.message || "Invito non riuscito." }, 400);
 
+  const { error: passwordError } = await admin.auth.admin.updateUserById(invited.user.id, { password });
+  if (passwordError) { await admin.auth.admin.deleteUser(invited.user.id); return json({ error: "Impossibile impostare la password iniziale: " + passwordError.message }, 500); }
+
   const { error: profileError } = await admin.from("profiles").upsert({
     id: invited.user.id, nome, cognome, cellulare, email,
     display_name: nome + " " + cognome, role, is_active: true, account_deleted_at: null
@@ -103,5 +108,5 @@ Deno.serve(async (req: Request) => {
     await admin.auth.admin.deleteUser(invited.user.id);
     return json({ error: "Profilo non salvato: " + profileError.message }, 500);
   }
-  return json({ success: true, email, redirectTo: APP_URL });
+  return json({ success: true, email, redirectTo: APP_URL, passwordSet: true });
 });
