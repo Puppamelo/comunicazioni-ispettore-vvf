@@ -71,8 +71,8 @@ Deno.serve(async(req:Request)=>{
   for(const sub of subscriptions||[]){
     const preview=!!prefs.get(sub.user_id);
     const payload={
-      title,
-      body:preview?messageText.slice(0,160):"Hai ricevuto un nuovo messaggio.",
+      title:preview?title:"Comunicazioni VVF",
+      body:preview?messageText.slice(0,160):"Hai ricevuto una nuova comunicazione.",
       url:APP_URL+(conversationId?"?conversation="+encodeURIComponent(conversationId):"?tab=official"),
       conversation_id:conversationId
     };
