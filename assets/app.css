@@ -12,3 +12,55 @@
 .admin-subtab{border:1px solid #cfd8e1;background:#f1f5f8;color:#26394b;border-radius:9px;padding:10px 15px;font:inherit;cursor:pointer}
 .admin-subtab.active{background:#1d527c;border-color:#1d527c;color:#fff}
 .admin-tab-panel.hidden{display:none}
+
+/* Nuovo layout messaggistica: desktop a due colonne, mobile a schermo intero */
+main{max-width:1240px}
+#messagesPane{padding:0;overflow:hidden}
+.messenger-layout{display:grid;grid-template-columns:minmax(285px,350px) minmax(0,1fr);min-height:640px;background:#fff;border-radius:16px;overflow:hidden}
+.messenger-sidebar{min-width:0;padding:20px;border-right:1px solid #e3e9ee;background:#fbfcfd;display:flex;flex-direction:column;gap:14px}
+.messenger-sidebar-head h2{margin-bottom:5px}
+.messenger-sidebar-head p:last-child{font-size:13px;margin:0}
+.new-chat-tools{padding:13px;border:1px solid #e1e8ee;border-radius:12px;background:#fff}
+.new-chat-tools label,.conversation-search-label{display:block;font-size:12px;font-weight:700;color:#526477;margin-bottom:7px}
+.new-chat-tools .inline-form{display:grid;grid-template-columns:1fr;gap:7px}
+.new-chat-tools .primary,.new-chat-tools .secondary{width:100%;font-size:12px}
+.new-chat-tools .status{margin:5px 0 0}
+.conversation-search{border-radius:20px;background:#f0f3f6;border-color:transparent;padding:11px 14px}
+#conversationList{gap:7px;min-height:180px;overflow:auto;align-content:start}
+#conversationList .list-item{background:#fff;border:1px solid #e7edf1;border-radius:12px;padding:12px;align-items:center}
+#conversationList .list-item>.text-button{flex:1;text-align:left;min-width:0}
+#conversationList .list-item>.text-button strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#conversationList .list-item>.text-button small{display:block;margin-top:4px}
+#conversationList .list-item .secondary,#conversationList .list-item .danger{font-size:11px;padding:7px}
+.chat{margin:0;padding:0;border:0;min-width:0;min-height:640px;display:flex;flex-direction:column;background:#eef2f5}
+.chat.hidden{display:none!important}
+.chat-head{min-height:76px;padding:13px 20px;background:#fff;border-bottom:1px solid #e3e9ee;gap:12px}
+.chat-avatar{width:42px;height:42px;flex:0 0 42px;border-radius:50%;display:grid;place-items:center;background:#e4edf4;font-size:19px}
+.chat-heading{display:flex;flex-direction:column;gap:4px;min-width:0}
+.chat-heading strong{font-size:15px}
+.chat-heading small{font-size:11px;color:#7a8998}
+.mobile-back{display:none}
+.message-list{flex:1;height:auto;min-height:420px;max-height:calc(100vh - 270px);overflow:auto;border-radius:0;padding:24px;gap:12px;background-color:#edf2f5;background-image:radial-gradient(#d8e1e8 0.65px,transparent 0.65px);background-size:14px 14px}
+.bubble{max-width:min(76%,620px);padding:11px 14px;line-height:1.45}
+.send-row{padding:14px 18px;background:#fff;border-top:1px solid #e3e9ee;align-items:center}
+.send-row input{border-radius:24px;background:#f4f6f8;border-color:#e4e9ed;padding:13px 17px}
+.send-row .primary{border-radius:22px;min-width:76px}
+.chat-empty{margin:auto;text-align:center;color:#718293}
+.chat-empty span{display:block;font-size:36px;margin-bottom:12px}
+.chat-empty strong{display:block;color:#34495b}
+.chat-empty p{font-size:13px;margin-top:6px}
+@media(max-width:760px){
+ main{margin:10px auto;padding:0 8px}
+ #messagesPane{padding:0;border-radius:12px}
+ .messenger-layout{display:block;min-height:calc(100dvh - 170px);border-radius:12px}
+ .messenger-sidebar{border-right:0;padding:15px;min-height:calc(100dvh - 170px)}
+ .messenger-layout.mobile-chat-open .messenger-sidebar{display:none}
+ .messenger-layout.mobile-chat-open #chatPanel{display:flex!important;min-height:calc(100dvh - 170px);height:calc(100dvh - 170px)}
+ .chat{min-height:calc(100dvh - 170px)}
+ .mobile-back{display:inline-block;padding:8px 4px}
+ .chat-head{min-height:68px;padding:9px 12px}
+ .message-list{min-height:0;max-height:none;flex:1;padding:16px 12px}
+ .bubble{max-width:88%}
+ .send-row{padding:10px;gap:7px}
+ .send-row .primary{min-width:62px;padding:10px}
+}
