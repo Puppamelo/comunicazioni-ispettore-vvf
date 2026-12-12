@@ -3,6 +3,7 @@
   const configured = cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes("INSERISCI") && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes("INSERISCI");
   const $ = id => document.getElementById(id);
   let sb, profile, activeConversation = null, channel = null, showArchivedChats = false, selectedReply = null, pinnedMessageId = null;
+  const contactNames = new Map();
   const say = (id, msg) => { $(id).textContent = msg || ""; };
   const normalizedRole = role => String(role || "").trim().toLowerCase();
   const isManager = role => ["ispettore", "vice_ispettore"].includes(normalizedRole(role));
@@ -52,7 +53,7 @@
     $("adminTab").setAttribute("aria-hidden",String(!isManager(profile.role)));
     $("newChatTools")?.classList.toggle("hidden",!isManager(profile.role));
     $("transferInspectorPanel")?.classList.toggle("hidden",profile.role!=="ispettore");
-    const startupTasks=[loadConversations(),loadOfficial(),loadFiles()];
+    const startupTasks=[loadConversations(),loadOfficial(),loadFiles(),loadDirectContacts()];
     if(isManager(profile.role)){
       startupTasks.push(loadPrivateCorpi());
       startupTasks.push(loadGroupPeople());
@@ -542,6 +543,58 @@
   });
 
   // NUOVE CHAT: privata tramite Corpo oppure gruppo generale con tutto il personale.
+  async function loadDirectContacts(){
+    const select=$("directPersonSelect");
+    if(!select)return;
+    const {data,error}=await sb.rpc("list_chat_contacts");
+    select.innerHTML="";
+    contactNames.clear();
+    if(error){
+      select.innerHTML='<option value="">Elenco personale non disponibile</option>';
+      say("directChatStatus","Impossibile caricare il personale: "+error.message);
+      return;
+    }
+    const people=data||[];
+    people.forEach(person=>{
+      contactNames.set(person.user_id,person.display_name);
+      const option=document.createElement("option");
+      option.value=person.user_id;
+      option.textContent=(person.display_name||"Utente")+
+        (person.role==="ispettore"?" · Ispettore":person.role==="vice_ispettore"?" · Vice Ispettore": " · Comandante");
+      select.append(option);
+    });
+    if(!people.length){
+      select.innerHTML='<option value="">Nessun altro utente attivo</option>';
+      say("directChatStatus","Non risultano altri account attivi. La chat privata sarà disponibile dopo l'attivazione di un altro utente.");
+    }else{
+      select.selectedIndex=0;
+      say("directChatStatus","");
+    }
+  }
+
+  $("startDirectChat")?.addEventListener("click",async()=>{
+    const targetId=$("directPersonSelect")?.value;
+    if(!targetId){say("directChatStatus","Seleziona un destinatario.");return;}
+    const button=$("startDirectChat");
+    button.disabled=true;
+    say("directChatStatus","Apertura chat privata…");
+    try{
+      const {data:conversationId,error}=await sb.rpc("start_direct_conversation",{p_other_user_id:targetId});
+      if(error)throw error;
+      const {data:conversation,error:loadError}=await sb.from("conversations")
+        .select("id,title,kind,description,updated_at,archived_at")
+        .eq("id",conversationId).single();
+      if(loadError)throw loadError;
+      say("directChatStatus","");
+      await loadConversations();
+      await openChat(conversation);
+    }catch(err){
+      say("directChatStatus","Apertura non riuscita: "+(err?.message||String(err)));
+    }finally{
+      button.disabled=false;
+    }
+  });
+
   async function loadPrivateCorpi(){
     const select=$("privateCorpoSelect");
     if(!select)return;
