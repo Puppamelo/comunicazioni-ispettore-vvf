@@ -1676,6 +1676,7 @@
       cognome:$("personCognome").value.trim(),
       cellulare:$("personCellulare").value.trim(),
       email:$("personEmail").value.trim(),
+      password:$("personPassword").value,
       role:$("personRole").value
     };
     const {data,error}=await sb.functions.invoke("admin-create-user",{body:payload});
