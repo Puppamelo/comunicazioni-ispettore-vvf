@@ -104,3 +104,11 @@ main{max-width:1240px}
 @media(max-width:760px){.composer-tool{width:38px;height:38px;flex-basis:38px;font-size:20px}.send-row{gap:5px}}
 
 .typing-indicator{color:#1d7b58!important;font-weight:650;min-height:0;font-size:11px!important}.chat-heading small:empty{display:none}
+
+.custom-group-tools{border-top:1px solid #e6ebef;padding-top:10px}
+.custom-group-tools summary{cursor:pointer;color:#1d527c;font-size:13px;font-weight:700}
+.group-create-form{display:grid;gap:7px;padding-top:12px}
+.group-create-form label{font-size:12px;font-weight:700;color:#526477}
+.group-create-form input,.group-create-form textarea,.group-create-form select{width:100%;border:1px solid #cfd8e1;border-radius:9px;padding:9px;font:inherit;font-size:13px;background:#fff;color:#172536}
+.group-create-form select[multiple]{min-height:110px}
+.chat-heading small{display:block}
